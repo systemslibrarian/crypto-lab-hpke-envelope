@@ -34,6 +34,11 @@ function dh(sk: Uint8Array, pk: Uint8Array): Uint8Array {
   return shared;
 }
 
+/** Raw X25519 with the RFC 9180 all-zero check, exposed to the bounded Challenge adapter. */
+export function dhSharedSecret(sk: Uint8Array, pk: Uint8Array): Uint8Array {
+  return dh(sk, pk);
+}
+
 /** DeriveKeyPair(ikm) for X25519 (RFC 9180 §7.1.3). */
 export function deriveKeyPair(ikm: Uint8Array): KeyPair {
   if (ikm.length < NSK) throw new KemError(`DeriveKeyPair ikm must be at least ${NSK} bytes`);

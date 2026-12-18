@@ -1,0 +1,13 @@
+{
+  "source": "RFC 9180 Appendix A.1 Auth-mode vector, encryption sequence 0",
+  "recipient_private_key_hex": "fdea67cf831f1ca98d8e27b1f6abeb5b7745e9d35348b80fa407ff6958f9137e",
+  "recipient_public_key_hex": "1632d5c2f71c2b38d0a8fcc359355200caa8b1ffdf28618080466c909cb69b2e",
+  "sender_private_key_hex": "dc4a146313cce60a278a5323d321f051c5707e9c45ba21a3479fecdf76fc69dd",
+  "sender_public_key_hex": "8b0c70873dc5aecb7f9ee4e62406a397b350e57012be45cf53b7105ae731790b",
+  "forge_ikm_hex": "6e6d8f200ea2fb20c30b003a8b4f433d2f4ed4c2658d5bc8ce2fef718059c9f7",
+  "enc_hex": "23fb952571a14a25e3d678140cd0e5eb47a0961bb18afcf85896e5453c312e76",
+  "info_hex": "4f6465206f6e2061204772656369616e2055726e",
+  "aad_hex": "436f756e742d30",
+  "plaintext_hex": "4265617574792069732074727574682c20747275746820626561757479",
+  "ciphertext_hex": "5fd92cc9d46dbf8943e72a07e42f363ed5f721212cd90bcfd072bfd9f44e06b80fd17824947496e21b680c141b"
+}

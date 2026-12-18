@@ -5,3 +5,5 @@ playwright-report/
 .DS_Store
 *.local
 chat.md
+__pycache__/
+.venv/

@@ -2,7 +2,7 @@
 
 [![GitHub Pages](https://img.shields.io/badge/demo-live-brightgreen)](https://systemslibrarian.github.io/crypto-lab-hpke-envelope/)
 
-Real HPKE (RFC 9180) with every stage exposed and clickable — plus an executable recipient-key KCI attack and a bounded identity-bound Sign-then-Encrypt comparison.
+Real HPKE (RFC 9180) with every stage exposed and clickable — plus an executable recipient-key KCI attack, a bounded identity-bound Sign-then-Encrypt comparison, and a student-written Python Challenge that constructs the KCI forgery through the real primitives.
 
 ## What It Is
 
@@ -43,6 +43,14 @@ Seal real messages under any mode and AEAD, expand every stage's intermediates, 
 - **Bad ephemeral randomness (§9.7.5)** — degraded encapsulation randomness can cost Base mode its confidentiality entirely and can reuse key-nonce pairs, under which these AEADs fail.
 - **Sequence overflow** — `seq` is bounded by the 12-byte nonce space; this implementation throws `MessageLimitError` rather than wrapping.
 
+## Python Challenge: forge Auth after recipient compromise
+
+Each trial generates fresh sender and recipient X25519 keys, `info`, AAD, chosen plaintext and attacker KEM input. `oracle.info()` discloses compromised `skR`, public `pkR` and `pkS`, the RFC 9180 suite identifiers and the public message inputs; it never discloses `skS`. Student Python implements `forge(oracle) -> tuple[bytes, bytes]` and returns exactly `(enc, ciphertext)`.
+
+The exact 11-call plan exposes the real construction without handing out a direct forgery oracle: one `derive_public`, two X25519 `dh` calls, four `labeled_extract` calls, three `labeled_expand` calls and one AES-GCM `aead_seal`. The checker independently runs this lab's authoritative `SetupAuthR` and `Open`, requires the exact chosen plaintext, requires the returned pair to be the bounded primitive outputs and requires one info call. The known RFC 9180 §9.1.1 construction succeeds on every eligible trial. A random ciphertext has only the AES-GCM tag baseline `2^-128`; no made-up distinguishing advantage is reported.
+
+The browser and native kit share the RFC 9180 Appendix A.1 Auth-mode vector. The downloadable kit pins `cryptography==46.0.3`; self-hosted Pyodide is loaded only after Run.
+
 ## Context API concurrency
 
 `HpkeContext.seal()` and `open()` serialize operations on each context in invocation order. Each operation reads the current sequence only when it starts, then advances it after successful AEAD processing (RFC 9180 §5.2). A failed operation leaves the sequence unchanged and does not prevent later queued operations from running. Concurrent opens must be submitted in the sender's message order; queuing does not reorder ciphertexts or add replay protection. Do not modify `seq`, key material, or input buffers while operations are pending; the public sequence field remains available for the teaching panels and vector tests.
@@ -66,10 +74,10 @@ TLS Encrypted Client Hello ([RFC 9849](https://www.rfc-editor.org/rfc/rfc9849.ht
 ```bash
 npm install
 npm run dev        # Vite dev server
-npm test           # Vitest suite including RFC 9180 Appendix A KATs
-npm run test:mutations # passing baseline + 19 S01 security mutations caught
+npm test           # Vitest + native Python Challenge kit
+npm run test:mutations # 19 S01 + 23 Challenge mutations, each from a passing baseline
 npm run build      # typecheck + production build
-npm run test:a11y  # Playwright: functional claims spec + axe-core WCAG 2.1 A/AA gate
+npm run test:a11y  # Playwright: claims, Challenge lifecycle and axe/reflow gates
 ```
 
 ## Related Demos
@@ -87,9 +95,9 @@ npm run test:a11y  # Playwright: functional claims spec + axe-core WCAG 2.1 A/AA
 ## Build & Verify
 
 - The Vitest suite includes 173 known-answer tests from the official RFC 9180 Appendix A vectors (`src/hpke/vectors/rfc9180.json`, trimmed from the CFRG `test-vectors.json`): A.1 and A.2 suites × all four modes — DeriveKeyPair, Encap/Decap, every KeySchedule intermediate, Seal/Open at `seq ∈ {0, 1, 2, 255, 256}`, and secret export.
-- The remaining tests cover fresh-key round-trips (all modes × both AEADs), the context-binding matrix, concurrent Seal/Open ordering and failure recovery, fail-closed HPKE edge cases, and 19 S01 construction tests. Those S01 tests include RFC 8032 Test 1, strict rejection of an identity-point signature accepted by ZIP-215, canonical framing, unsupported-version rejection, each independent multi-user binding, recipient/sender compromise, forwarding, pinned-key evidence, application-plaintext quarantine and an executable RFC 9180 KCI forge.
-- **27 Playwright tests drive the built page in a real browser** (`e2e/claims.spec.ts` plus the accessibility drive) and assert what it claims. In addition to the existing pipeline, mode, nonce, tamper and replay checks, the S01 tests execute all compromise cases, independently decode the displayed signed tuple and verify its Ed25519 signature with Node/OpenSSL rather than the browser's Noble verifier, and require input changes to retire every prior result and trace.
-- **19 source mutations** run only after an unmodified focused-test baseline passes. They remove individual sender/recipient/context bindings (including the receiver's independently expected context), weaken strict Ed25519 and canonical framing, trust an evidence-supplied key, release rejected plaintext/evidence, change the KCI mode and weaken an input bound; every mutation must be caught and the exact source is restored after each case.
+- The remaining tests cover fresh-key round-trips (all modes × both AEADs), the context-binding matrix, concurrent Seal/Open ordering and failure recovery, fail-closed HPKE edge cases, 19 S01 construction tests and six dedicated Challenge contract/evidence tests. The Challenge fixture independently reproduces Appendix A.1 through the compromised-recipient path; five native Python checks and three fresh CLI trials exercise the take-home model.
+- **40 Playwright tests drive the built page in a real browser** (`e2e/claims.spec.ts`, the accessibility drive and `e2e/challenge.spec.ts`) and assert what it claims. The 11 Challenge tests cover the exact shared panel contract, both legacy anchors, 10/10 fresh KCI forgeries, a 0/10 random-tag control, fresh reruns, schema/budget failures, exceptions, wrong result types, a terminated infinite loop, fail-closed runtime loading, share-fragment safety and axe/reflow at desktop, 380px and 320px.
+- **42 source mutations** run only after unmodified focused-test baselines pass. The retained 19 S01 mutations cover the identity-bound Sign-then-Encrypt construction. The 23 Challenge mutations cover budgets and call counts, authoritative Auth recipient mode and pkS, exact plaintext, returned oracle outputs, the full plan, result lengths, suite identifiers, key disclosure and student-selected AAD. Every mutation must change the production artifact, fail its named owning test and restore the exact source and artifact.
 - **Accessibility is gated in CI**: the same `npm run test:a11y` run scans the production build with axe-core for WCAG 2.1 A/AA in the shipped dark theme at desktop and 380px widths — after driving the live demo so the dynamic result regions (including compromise alarms) are scanned — and the Pages deploy runs only if the whole browser gate passes.
 
 ---
