@@ -108,8 +108,8 @@ export function renderPqPanel(): HTMLElement {
   const root = el('section', { class: 'panel', 'aria-labelledby': 'pq-h' });
   root.append(
     el('h2', { id: 'pq-h', text: 'Post-quantum HPKE: swap one stage (named, not built)' }),
-    el('p', { text: 'Quantum computers already exist. Q-Day would require one powerful and reliable enough to break deployed public-key systems. In HPKE that risk concerns the key exchange. The symmetric cipher has a different job.' }),
     el('p', {},
+      'Quantum computers already exist. Q-Day would require one powerful and reliable enough to break deployed public-key systems. In HPKE that risk concerns the key exchange. The symmetric cipher has a different job. ',
       'The key schedule never sees the KEM — it only consumes a 32-byte ', el('code', {}, 'shared_secret'),
       '. That seam is why HPKE absorbed post-quantum cryptography by swapping a single stage: ',
       el('strong', {}, 'ML-KEM-768 + X25519 as a hybrid HPKE KEM'),
