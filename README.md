@@ -80,6 +80,14 @@ npm run build      # typecheck + production build
 npm run test:a11y  # Playwright: claims, Challenge lifecycle and axe/reflow gates
 ```
 
+## Build & Verify
+
+- The Vitest suite includes 173 known-answer tests from the official RFC 9180 Appendix A vectors (`src/hpke/vectors/rfc9180.json`, trimmed from the CFRG `test-vectors.json`): A.1 and A.2 suites × all four modes — DeriveKeyPair, Encap/Decap, every KeySchedule intermediate, Seal/Open at `seq ∈ {0, 1, 2, 255, 256}`, and secret export.
+- The remaining tests cover fresh-key round-trips (all modes × both AEADs), the context-binding matrix, concurrent Seal/Open ordering and failure recovery, fail-closed HPKE edge cases, 19 S01 construction tests and six dedicated Challenge contract/evidence tests. The Challenge fixture independently reproduces Appendix A.1 through the compromised-recipient path; five native Python checks and three fresh CLI trials exercise the take-home model.
+- **40 Playwright tests drive the built page in a real browser** (`e2e/claims.spec.ts`, the accessibility drive and `e2e/challenge.spec.ts`) and assert what it claims. The 11 Challenge tests cover the exact shared panel contract, both legacy anchors, 10/10 fresh KCI forgeries, a 0/10 random-tag control, fresh reruns, schema/budget failures, exceptions, wrong result types, a terminated infinite loop, fail-closed runtime loading, share-fragment safety and axe/reflow at desktop, 380px and 320px.
+- **42 source mutations** run only after unmodified focused-test baselines pass. The retained 19 S01 mutations cover the identity-bound Sign-then-Encrypt construction. The 23 Challenge mutations cover budgets and call counts, authoritative Auth recipient mode and pkS, exact plaintext, returned oracle outputs, the full plan, result lengths, suite identifiers, key disclosure and student-selected AAD. Every mutation must change the production artifact, fail its named owning test and restore the exact source and artifact.
+- **Accessibility is gated in CI**: the same `npm run test:a11y` run scans the production build with axe-core for WCAG 2.1 A/AA in the shipped dark theme at desktop and 380px widths — after driving the live demo so the dynamic result regions (including compromise alarms) are scanned — and the Pages deploy runs only if the whole browser gate passes.
+
 ## Further Reading
 
 <!-- BEGIN GENERATED FURTHER READING -->
@@ -108,14 +116,6 @@ The research papers and specifications behind this lab: where each construction 
 - [Nonce Collision](https://systemslibrarian.github.io/crypto-lab-nonce-collision/)
 
 <!-- END GENERATED RELATED DEMOS -->
-
-## Build & Verify
-
-- The Vitest suite includes 173 known-answer tests from the official RFC 9180 Appendix A vectors (`src/hpke/vectors/rfc9180.json`, trimmed from the CFRG `test-vectors.json`): A.1 and A.2 suites × all four modes — DeriveKeyPair, Encap/Decap, every KeySchedule intermediate, Seal/Open at `seq ∈ {0, 1, 2, 255, 256}`, and secret export.
-- The remaining tests cover fresh-key round-trips (all modes × both AEADs), the context-binding matrix, concurrent Seal/Open ordering and failure recovery, fail-closed HPKE edge cases, 19 S01 construction tests and six dedicated Challenge contract/evidence tests. The Challenge fixture independently reproduces Appendix A.1 through the compromised-recipient path; five native Python checks and three fresh CLI trials exercise the take-home model.
-- **40 Playwright tests drive the built page in a real browser** (`e2e/claims.spec.ts`, the accessibility drive and `e2e/challenge.spec.ts`) and assert what it claims. The 11 Challenge tests cover the exact shared panel contract, both legacy anchors, 10/10 fresh KCI forgeries, a 0/10 random-tag control, fresh reruns, schema/budget failures, exceptions, wrong result types, a terminated infinite loop, fail-closed runtime loading, share-fragment safety and axe/reflow at desktop, 380px and 320px.
-- **42 source mutations** run only after unmodified focused-test baselines pass. The retained 19 S01 mutations cover the identity-bound Sign-then-Encrypt construction. The 23 Challenge mutations cover budgets and call counts, authoritative Auth recipient mode and pkS, exact plaintext, returned oracle outputs, the full plan, result lengths, suite identifiers, key disclosure and student-selected AAD. Every mutation must change the production artifact, fail its named owning test and restore the exact source and artifact.
-- **Accessibility is gated in CI**: the same `npm run test:a11y` run scans the production build with axe-core for WCAG 2.1 A/AA in the shipped dark theme at desktop and 380px widths — after driving the live demo so the dynamic result regions (including compromise alarms) are scanned — and the Pages deploy runs only if the whole browser gate passes.
 
 ---
 

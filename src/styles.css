@@ -130,6 +130,9 @@ body {
 }
 .challenge-callout a:hover { text-decoration: underline; }
 .challenge-shell { margin: 1.4rem 0; }
+/* Chromium lays out a closed <details>'s content (content-visibility: hidden) without painting it, so the
+ * folded worked solution measured as text below the verse. While closed, its content takes no layout. */
+#challenge details:not([open]) > :not(summary) { display: none; }
 .challenge-shell.student-workspace .action-btn.primary {
   border-color: var(--accent-text);
   background-color: var(--accent);
@@ -138,15 +141,61 @@ body {
 .challenge-shell.student-workspace .action-btn.primary:hover {
   background-color: #163da9;
 }
-.lecture-reading {
-  margin: 1.4rem 0 2.4rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.1rem 1.25rem 1.25rem;
+/* ---- The exhibit strip (a jump menu to exhibits 01 to 07 and the Challenge) ----
+   --strip-line is the cell boundary: the lab's control-border colour, 4.45:1 against the page,
+   4.09:1 against a cell and 3.88:1 against a hovered cell. Each cell draws its own top and left
+   line; the list draws the right and bottom edge, so every cell keeps a 3:1 edge. Scoped to #app
+   because the #app link and focus defaults above would otherwise outrank it. The accent marks use
+   --accent-text: --accent itself is 2.58:1 on a cell. */
+#app .exhibit-strip { --strip-line: var(--ctl-border); margin: 1.25rem 0; }
+#app .exhibit-strip > ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-right: 1px solid var(--strip-line);
+  border-bottom: 1px solid var(--strip-line);
+  border-radius: 8px;
+  overflow: hidden;
 }
-.lecture-reading h2 { margin-top: 0; }
-.lecture-reading a { color: var(--accent-text); }
+#app .exhibit-strip > ol > li { display: flex; }
+#app .exhibit-strip-item {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: .65rem .7rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 var(--strip-line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: .8rem;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+#app .exhibit-strip-num { display: block; margin-bottom: .2rem; color: var(--text-dim); font-size: .68rem; letter-spacing: .08em; }
+#app .exhibit-strip-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+#app .exhibit-strip-item:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+#app .exhibit-strip-item[aria-current="true"] { border-bottom-color: var(--accent-text); }
+@media (max-width: 760px) {
+  #app .exhibit-strip > ol { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* An odd last cell takes the whole row. */
+  #app .exhibit-strip > ol > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* Each strip target lands just under the sticky top bar. */
+.lab-main > .panel,
+#challenge { scroll-margin-top: 5rem; }
 
 /* ---- Panels ---- */
 .lab-main { display: flex; flex-direction: column; gap: 1.4rem; padding-bottom: 2.5rem; }
@@ -447,13 +496,39 @@ mark.byte-changed, .byteseg-bytes mark {
 .scope-list { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .scope-list li { margin: 0.4rem 0; max-width: 80ch; }
 
-/* ---- Scripture footer ---- */
-.scripture-footer {
-  border-top: 1px solid var(--border);
-  margin-top: 2.5rem;
-  padding: 1.4rem 1rem 1.8rem;
-  text-align: center;
-  color: var(--text-dim);
-  font-style: italic;
+/* ---- The end of the page: Further reading, Related demos, the scripture footer ----
+   All three sit in #app after <main> and the Challenge panel, so they share the exhibits' column.
+   Links take --accent-text (--accent is 2.81:1 on the page), and the #app prefixes outrank the
+   #app link and paragraph defaults above. */
+#further-reading,
+.related-demos,
+.scripture-footer { box-sizing: border-box; }
+#further-reading {
+  margin: 2.5rem 0 1.5rem;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
 }
-.scripture-footer p { margin: 0; }
+#app #further-reading h2,
+#app .related-demos h2 { margin: 0 0 .5rem; font-size: 1.3rem; line-height: 1.3; }
+#app #further-reading > p { margin: 0 0 .85rem; color: var(--text-dim); line-height: 1.55; }
+#further-reading ul { display: grid; gap: .65rem; margin: 0; padding-left: 1.25rem; }
+#further-reading li { line-height: 1.55; overflow-wrap: anywhere; }
+.related-demos { margin: 0 0 1.5rem; }
+.related-demos ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+#app .related-demos a {
+  display: inline-block;
+  padding: .4rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+#app .related-demos a:hover,
+#app .related-demos a:focus-visible { border-color: var(--accent-text); text-decoration: underline; }
+.scripture-footer { margin: 0; padding: 1.25rem 0 2.5rem; border-top: 1px solid var(--border); color: var(--text-dim); text-align: center; }
+#app .scripture-footer p { margin: .35rem 0; line-height: 1.55; }
+@media (max-width: 480px) {
+  #further-reading { padding: 1rem .9rem .85rem; }
+}
