@@ -8,7 +8,7 @@
     "note": "Defines the implemented DHKEM, labeled key schedule, four RFC 9180 modes, nonce sequence and the §9.1.1 recipient-key KCI boundary. The Challenge executes RFC 9180 §9.1.1: compromised skR lets an attacker construct a ciphertext accepted as Auth mode for public pkS without learning skS."
   },
   {
-    "label": "Origin of Diffie–Hellman hybrid encryption",
+    "label": "Diffie–Hellman hybrid encryption (DHIES)",
     "citation": "Michel Abdalla, Mihir Bellare and Phillip Rogaway, “The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES,” CT-RSA 2001, pp. 143–158.",
     "doi": "10.1007/3-540-45353-9_12",
     "catalogId": "CL29754",
@@ -44,11 +44,11 @@
   },
   {
     "label": "Key-compromise impersonation",
-    "citation": "Simon Blake-Wilson and Alfred Menezes, “Authenticated Diffie-Hellman Key Agreement Protocols,” Selected Areas in Cryptography (SAC 1998), 1999, pp. 339–361.",
-    "doi": "10.1007/3-540-48892-8_26",
-    "catalogId": "CL23353",
+    "citation": "Simon Blake-Wilson, Don Johnson and Alfred Menezes, “Key Agreement Protocols and Their Security Analysis: Extended Abstract,” Cryptography and Coding (IMA 1997), pp. 30–45.",
+    "doi": "10.1007/bfb0024447",
+    "catalogId": "CL29713",
     "checkedUtc": "2026-12-23",
-    "note": "Surveys standardized Diffie–Hellman authenticated key agreement protocols and the security attributes they are judged by, among them resistance to key-compromise impersonation: whether an attacker who holds one party’s long-term private key can impersonate other parties to that party. RFC 9180 Auth lacks that resistance (§9.1.1), which exhibit 5 and the Challenge exploit."
+    "note": "Security proofs, in the random oracle model, for authenticated key agreement protocols with and without key confirmation; RFC 9180 §9.1.1 cites this paper for key-compromise impersonation, the weakness that lets whoever holds the recipient’s skR make a ciphertext that Auth mode accepts as the sender’s, which exhibit 5 and the Challenge construct."
   },
   {
     "label": "Joint signature and encryption",

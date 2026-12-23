@@ -81,21 +81,22 @@
       "checkedUtc": "2026-12-23"
     },
     {
-      "doi": "10.1007/3-540-48892-8_26",
-      "title": "Authenticated Diffe-Hellman Key Agreement Protocols",
+      "doi": "10.1007/bfb0024447",
+      "title": "Key agreement protocols and their security analysis: Extended Abstract",
       "authors": [
         "Simon Blake-Wilson",
+        "Don B. Johnson",
         "Alfred Menezes"
       ],
-      "year": 1999,
+      "year": 1997,
       "venue": "Lecture notes in computer science",
       "publisher": "Springer Science+Business Media",
-      "pages": "339-361",
-      "catalogId": "CL23353",
-      "catalogNote": "Title matches Master Catalog row CL23353; first author Simon Blake-Wilson (catalog: Simon Blake-Wilson); OpenAlex year 1999 (catalog: 1999).",
-      "abstractNote": "OpenAlex holds no abstract for this DOI, and a title search found no other OpenAlex record of the paper with one. The note keeps to the paper’s well-known subject, a survey of standardized Diffie-Hellman authenticated key agreement protocols and their security attributes, as its title and OpenAlex keywords (authenticated key agreement, Diffie-Hellman problem, key exchange, protocol standardization, provable security) state. OpenAlex and the Master Catalog spell the title “Diffe-Hellman”; the citation uses the paper’s own spelling.",
-      "citation": "Simon Blake-Wilson and Alfred Menezes, “Authenticated Diffie-Hellman Key Agreement Protocols,” Selected Areas in Cryptography (SAC 1998), 1999, pp. 339–361.",
-      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-48892-8_26",
+      "pages": "30-45",
+      "catalogId": "CL29713",
+      "catalogNote": "Title matches Master Catalog row CL29713; first author Simon Blake-Wilson (catalog: Simon Blake-Wilson); OpenAlex year 1997 (catalog: 1997). The catalog spells the venue “Crytography and Coding”; the citation spells it correctly.",
+      "abstractNote": "OpenAlex holds no abstract for this DOI, and a title search found no other OpenAlex record of the paper with one. The note keeps to its OpenAlex keywords (authenticated key agreement, key confirmation, random oracle model, protocol security proof) and to RFC 9180 §9.1.1, which cites this paper as [BJM97] for the key-compromise impersonation of its DHKEM Auth mode. It replaces Blake-Wilson and Menezes, SAC 1998 (10.1007/3-540-48892-8_26, catalog CL23353), whose key-compromise-impersonation note neither its title nor its keywords supported.",
+      "citation": "Simon Blake-Wilson, Don Johnson and Alfred Menezes, “Key Agreement Protocols and Their Security Analysis: Extended Abstract,” Cryptography and Coding (IMA 1997), pp. 30–45.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/bfb0024447",
       "checkedUtc": "2026-12-23"
     },
     {
