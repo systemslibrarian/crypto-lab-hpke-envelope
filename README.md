@@ -80,17 +80,34 @@ npm run build      # typecheck + production build
 npm run test:a11y  # Playwright: claims, Challenge lifecycle and axe/reflow gates
 ```
 
+## Further Reading
+
+<!-- BEGIN GENERATED FURTHER READING -->
+
+The research papers and specifications behind this lab: where each construction comes from, the attacks and analyses that test it, and the standards it follows. Each note says what that source adds to this lab.
+
+- **HPKE specification.** Richard Barnes et al., “Hybrid Public Key Encryption,” RFC 9180, February 2022. [doi:10.17487/RFC9180](https://doi.org/10.17487/RFC9180). Defines the implemented DHKEM, labeled key schedule, four RFC 9180 modes, nonce sequence and the §9.1.1 recipient-key KCI boundary. The Challenge executes RFC 9180 §9.1.1: compromised skR lets an attacker construct a ciphertext accepted as Auth mode for public pkS without learning skS.
+- **Origin of Diffie–Hellman hybrid encryption.** Michel Abdalla, Mihir Bellare and Phillip Rogaway, “The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES,” CT-RSA 2001, pp. 143–158. [doi:10.1007/3-540-45353-9_12](https://doi.org/10.1007/3-540-45353-9_12). Analyzes DHIES, which encrypts to a Diffie–Hellman public key by hashing an ephemeral shared secret into keys for a symmetric cipher and a MAC, and proves it secure against chosen-ciphertext attack under the oracle Diffie–Hellman assumptions the paper introduces: the same ephemeral-DH, key-derivation and symmetric-encryption pattern that exhibit 1 runs as DHKEM, HKDF and an AEAD.
+- **Formal analysis of HPKE.** Joël Alwen et al., “Analysing the HPKE Standard,” EUROCRYPT 2021, pp. 87–116. [doi:10.1007/978-3-030-77870-5_4](https://doi.org/10.1007/978-3-030-77870-5_4). Supplies the formal-analysis boundary behind the composition claims without turning this classroom implementation into a production assurance claim.
+- **PSK and AuthPSK modes.** Joël Alwen et al., “The Pre-Shared Key Modes of HPKE,” ASIACRYPT 2023, pp. 329–360. [doi:10.1007/978-981-99-8736-8_11](https://doi.org/10.1007/978-981-99-8736-8_11). Separately analyzes the PSK and AuthPSK modes rather than treating their guarantees as an automatic corollary of Base or Auth.
+- **One-message, export and compromise analysis.** Benjamin Lipp, “An Analysis of Hybrid Public Key Encryption,” IACR ePrint 2020/243. [IACR ePrint 2020/243](https://eprint.iacr.org/2020/243). Covers one-message security, export and compromise cases used to scope the page’s sender/recipient compromise statements.
+- **Key-compromise impersonation.** Simon Blake-Wilson and Alfred Menezes, “Authenticated Diffie-Hellman Key Agreement Protocols,” Selected Areas in Cryptography (SAC 1998), 1999, pp. 339–361. [doi:10.1007/3-540-48892-8_26](https://doi.org/10.1007/3-540-48892-8_26). Surveys standardized Diffie–Hellman authenticated key agreement protocols and the security attributes they are judged by, among them resistance to key-compromise impersonation: whether an attacker who holds one party’s long-term private key can impersonate other parties to that party. RFC 9180 Auth lacks that resistance (§9.1.1), which exhibit 5 and the Challenge exploit.
+- **Joint signature and encryption.** Jee Hea An, Yevgeniy Dodis and Tal Rabin, “On the Security of Joint Signature and Encryption,” EUROCRYPT 2002, pp. 83–107. [doi:10.1007/3-540-46035-7_6](https://doi.org/10.1007/3-540-46035-7_6). Provides the generic joint signature-and-encryption model; the page explicitly does not claim its proof transfers automatically to this bounded profile.
+
+<!-- END GENERATED FURTHER READING -->
+
 ## Related Demos
 
-- [crypto-lab-kyber-vault](https://systemslibrarian.github.io/crypto-lab-kyber-vault/) — the KEM stage as its own lab (ML-KEM).
-- [crypto-lab-curve-lens](https://systemslibrarian.github.io/crypto-lab-curve-lens/) — the X25519 curve math this lab consumes.
-- [crypto-lab-kdf-chain](https://systemslibrarian.github.io/crypto-lab-kdf-chain/) — HKDF compared with the other KDFs.
-- [crypto-lab-aes-modes](https://systemslibrarian.github.io/crypto-lab-aes-modes/) / [crypto-lab-aegis-gate](https://systemslibrarian.github.io/crypto-lab-aegis-gate/) — AEAD internals.
-- [crypto-lab-nonce-collision](https://systemslibrarian.github.io/crypto-lab-nonce-collision/) — what happens when the nonce counter fails.
-- [crypto-lab-hybrid-wire](https://systemslibrarian.github.io/crypto-lab-hybrid-wire/) — X25519 + ML-KEM-768 hybrid key exchange.
-- [crypto-lab-blind-hello](https://systemslibrarian.github.io/crypto-lab-blind-hello/) — ECH, an HPKE envelope around the SNI.
-- [crypto-lab-blind-relay](https://systemslibrarian.github.io/crypto-lab-blind-relay/) — Oblivious HTTP, HPKE per request.
-- [crypto-lab-entropy-collapse](https://systemslibrarian.github.io/crypto-lab-entropy-collapse/) — bad randomness, §9.7.5 made visible.
+<!-- BEGIN GENERATED RELATED DEMOS -->
+
+- [Blind Hello](https://systemslibrarian.github.io/crypto-lab-blind-hello/)
+- [Blind Relay](https://systemslibrarian.github.io/crypto-lab-blind-relay/)
+- [Kyber Vault](https://systemslibrarian.github.io/crypto-lab-kyber-vault/)
+- [KDF Chain](https://systemslibrarian.github.io/crypto-lab-kdf-chain/)
+- [Hybrid Wire](https://systemslibrarian.github.io/crypto-lab-hybrid-wire/)
+- [Nonce Collision](https://systemslibrarian.github.io/crypto-lab-nonce-collision/)
+
+<!-- END GENERATED RELATED DEMOS -->
 
 ## Build & Verify
 

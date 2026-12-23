@@ -54,10 +54,10 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
       '🎯 Challenge — write your own attack in Python and measure it →',
     );
     await expect(page.locator('main #challenge')).toHaveCount(0);
-    await expect(page.locator('#lecture-reading')).toBeVisible();
-    await expect(page.locator('main #lecture-reading')).toHaveCount(0);
-    await expect(page.locator('#lecture-reading h2')).toHaveText('Further reading');
-    await expect(page.locator('#lecture-reading li')).toHaveCount(5);
+    await expect(page.locator('#further-reading')).toBeVisible();
+    await expect(page.locator('main #further-reading')).toHaveCount(0);
+    await expect(page.locator('#further-reading h2')).toHaveText('Further reading');
+    await expect(page.locator('#further-reading li')).toHaveCount(7);
     await page.locator('.challenge-callout a').click();
     await expect(page.locator('#challenge h2').first()).toHaveText('Challenge');
     await expect(page.locator('.challenge-kind')).toHaveText('Forge');
@@ -188,10 +188,10 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
       expect(await runBatch(page, SOLUTION, 10)).toBe(10);
       const results = await new AxeBuilder({ page })
         .include('#challenge')
-        .include('#lecture-reading')
+        .include('#further-reading')
         .analyze();
       expect(results.violations).toEqual([]);
-      const overflow = await page.locator('#challenge, #lecture-reading').evaluateAll((nodes) =>
+      const overflow = await page.locator('#challenge, #further-reading').evaluateAll((nodes) =>
         nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.id),
       );
       expect(overflow).toEqual([]);

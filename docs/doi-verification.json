@@ -1,0 +1,121 @@
+{
+  "checkedUtc": "2026-12-23",
+  "scope": "Bibliographic checks for every DOI in src/reading.json: the DOI resolves in OpenAlex, and its title, year and first author match the Master Catalog row. The one entry without a DOI (Lipp, IACR ePrint 2020/243, catalog CL9655) was matched by title, year and author to OpenAlex W4285825956, its HAL deposit, whose abstract describes a mechanized CryptoVerif analysis of all four HPKE modes. No change to cryptographic code, attack exercises or research claims.",
+  "records": [
+    {
+      "doi": "10.17487/RFC9180",
+      "title": "Hybrid Public Key Encryption",
+      "authors": [
+        "Richard L. Barnes",
+        "Karthikeyan Bhargavan",
+        "Benjamin Lipp",
+        "C. Wood"
+      ],
+      "year": 2022,
+      "catalogId": "CL18597",
+      "catalogNote": "Title matches Master Catalog row CL18597; first author Richard L. Barnes (catalog: Richard Barnes); OpenAlex year 2022 (catalog: 2022).",
+      "abstractNote": "The note follows the OpenAlex abstract (hybrid public key encryption of arbitrary-sized plaintexts to a recipient public key, with authenticated variants) and the RFC sections the page itself implements and cites.",
+      "citation": "Richard Barnes et al., “Hybrid Public Key Encryption,” RFC 9180, February 2022.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.17487/RFC9180",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/3-540-45353-9_12",
+      "title": "The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES",
+      "authors": [
+        "Michel Ferreira Abdalla",
+        "Mihir Bellare",
+        "Phillip Rogaway"
+      ],
+      "year": 2001,
+      "venue": "Lecture notes in computer science",
+      "publisher": "Springer Science+Business Media",
+      "pages": "143-158",
+      "catalogId": "CL29754",
+      "catalogNote": "Title matches Master Catalog row CL29754; first author Michel Ferreira Abdalla (catalog: Michel Abdalla); OpenAlex year 2001 (catalog: 2001).",
+      "abstractNote": "OpenAlex holds no abstract for this DOI, and a title search found no other OpenAlex record of the paper with one. The note keeps to the paper’s well-known subject, named in its title and in its OpenAlex keywords (Diffie-Hellman problem, public-key encryption, chosen ciphertext attack, symmetric encryption, message authentication codes, hash functions).",
+      "citation": "Michel Abdalla, Mihir Bellare and Phillip Rogaway, “The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES,” CT-RSA 2001, pp. 143–158.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-45353-9_12",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/978-3-030-77870-5_4",
+      "title": "Analysing the HPKE Standard",
+      "authors": [
+        "Joël Alwen",
+        "Bruno Blanchet",
+        "Eduard Hauck",
+        "Eike Kiltz",
+        "Benjamin Lipp",
+        "Doreen Riepel"
+      ],
+      "year": 2021,
+      "venue": "Lecture notes in computer science",
+      "publisher": "Springer Science+Business Media",
+      "pages": "87-116",
+      "catalogId": "CL9674",
+      "catalogNote": "Title matches Master Catalog row CL9674; first author Joël Alwen (catalog: Joël Alwen); OpenAlex year 2021 (catalog: 2020).",
+      "abstractNote": "OpenAlex has no abstract for this work; the note is unchanged from the earlier reviewed list and keeps to the title and what this page itself builds and cites from the paper.",
+      "citation": "Joël Alwen et al., “Analysing the HPKE Standard,” EUROCRYPT 2021, pp. 87–116.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/978-3-030-77870-5_4",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/978-981-99-8736-8_11",
+      "title": "The Pre-Shared Key Modes of HPKE",
+      "authors": [
+        "Joël Alwen",
+        "Jonas Janneck",
+        "Eike Kiltz",
+        "Benjamin Lipp"
+      ],
+      "year": 2023,
+      "venue": "Lecture notes in computer science",
+      "publisher": "Springer Science+Business Media",
+      "pages": "329-360",
+      "catalogId": "CL8849",
+      "catalogNote": "Title matches Master Catalog row CL8849; first author Joël Alwen (catalog: Joël Alwen); OpenAlex year 2023 (catalog: 2023).",
+      "abstractNote": "OpenAlex has no abstract for this work; the note is unchanged from the earlier reviewed list and keeps to the title. The citation’s venue and pages were corrected to the OpenAlex record (ASIACRYPT 2023 proceedings, pp. 329–360) and the Master Catalog row.",
+      "citation": "Joël Alwen et al., “The Pre-Shared Key Modes of HPKE,” ASIACRYPT 2023, pp. 329–360.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/978-981-99-8736-8_11",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/3-540-48892-8_26",
+      "title": "Authenticated Diffe-Hellman Key Agreement Protocols",
+      "authors": [
+        "Simon Blake-Wilson",
+        "Alfred Menezes"
+      ],
+      "year": 1999,
+      "venue": "Lecture notes in computer science",
+      "publisher": "Springer Science+Business Media",
+      "pages": "339-361",
+      "catalogId": "CL23353",
+      "catalogNote": "Title matches Master Catalog row CL23353; first author Simon Blake-Wilson (catalog: Simon Blake-Wilson); OpenAlex year 1999 (catalog: 1999).",
+      "abstractNote": "OpenAlex holds no abstract for this DOI, and a title search found no other OpenAlex record of the paper with one. The note keeps to the paper’s well-known subject, a survey of standardized Diffie-Hellman authenticated key agreement protocols and their security attributes, as its title and OpenAlex keywords (authenticated key agreement, Diffie-Hellman problem, key exchange, protocol standardization, provable security) state. OpenAlex and the Master Catalog spell the title “Diffe-Hellman”; the citation uses the paper’s own spelling.",
+      "citation": "Simon Blake-Wilson and Alfred Menezes, “Authenticated Diffie-Hellman Key Agreement Protocols,” Selected Areas in Cryptography (SAC 1998), 1999, pp. 339–361.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-48892-8_26",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/3-540-46035-7_6",
+      "title": "On the Security of Joint Signature and Encryption",
+      "authors": [
+        "Jee Hea An",
+        "Yevgeniy Dodis",
+        "Tal Rabin"
+      ],
+      "year": 2002,
+      "venue": "Lecture notes in computer science",
+      "publisher": "Springer Science+Business Media",
+      "pages": "83-107",
+      "catalogId": "EP2002-0046",
+      "catalogNote": "Title matches Master Catalog row EP2002-0046; first author Jee Hea An (catalog: Jee Hea An); OpenAlex year 2002 (catalog: 2002).",
+      "abstractNote": "OpenAlex has no abstract for this DOI record; the note is unchanged from the earlier reviewed list and keeps to the title and what this page itself builds from the paper.",
+      "citation": "Jee Hea An, Yevgeniy Dodis and Tal Rabin, “On the Security of Joint Signature and Encryption,” EUROCRYPT 2002, pp. 83–107.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-46035-7_6",
+      "checkedUtc": "2026-12-23"
+    }
+  ]
+}

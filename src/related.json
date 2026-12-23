@@ -1,0 +1,8 @@
+[
+  { "id": "blind-hello", "title": "Blind Hello" },
+  { "id": "blind-relay", "title": "Blind Relay" },
+  { "id": "kyber-vault", "title": "Kyber Vault" },
+  { "id": "kdf-chain", "title": "KDF Chain" },
+  { "id": "hybrid-wire", "title": "Hybrid Wire" },
+  { "id": "nonce-collision", "title": "Nonce Collision" }
+]
