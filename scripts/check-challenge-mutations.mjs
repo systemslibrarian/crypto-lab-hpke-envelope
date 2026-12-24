@@ -26,6 +26,10 @@ const forgeOwner = 'accepts the RFC 9180 recipient-key KCI construction and reje
 const schemaOwner = 'enforces strict primitive records, suite labels, lengths, budgets and result shape';
 const evidenceOwner = 'requires Auth open, exact plaintext, returned oracle outputs and the complete plan';
 const disclosureOwner = 'discloses recipient skR and public pkS without ever disclosing sender skS';
+const parityOwner = 'decides every call and answer as the Python kit does';
+const lossOwner = 'explains each way in which a forgery can miss the win rule';
+const budgetOwner = 'allows 11 counted calls and ends the game at the first broken rule';
+const freshOwner = 'draws every key and value of a game from crypto.getRandomValues';
 
 const mutations = [
   ['info budget raised', 'export const INFO_BUDGET = 1;', 'export const INFO_BUDGET = 2;', contractOwner],
@@ -115,20 +119,20 @@ const mutations = [
   ],
   [
     'returned enc accepts 31 bytes',
-    "enc: readBytes(values[0], 'forge(oracle) enc', { exact: NPK }),",
-    "enc: readBytes(values[0], 'forge(oracle) enc', { exact: NPK - 1 }),",
+    "enc: studentBytes(values[0], 'The returned enc', { exact: NPK }),",
+    "enc: studentBytes(values[0], 'The returned enc', { exact: NPK - 1 }),",
     schemaOwner,
   ],
   [
     'returned ciphertext accepts a short tag',
-    "ciphertext: readBytes(values[1], 'forge(oracle) ciphertext', { exact: plaintextLength + NT }),",
-    "ciphertext: readBytes(values[1], 'forge(oracle) ciphertext', { exact: plaintextLength + NT - 1 }),",
+    "ciphertext: studentBytes(values[1], 'The returned ciphertext', { exact: plaintextLength + NT }),",
+    "ciphertext: studentBytes(values[1], 'The returned ciphertext', { exact: plaintextLength + NT - 1 }),",
     schemaOwner,
   ],
   [
     'suite identifier check disabled',
-    'if (!equalBytes(actual, expected)) throw new Error(`${where} is not the published RFC 9180 suite identifier.`);',
-    'if (false && !equalBytes(actual, expected)) throw new Error(`${where} is not the published RFC 9180 suite identifier.`);',
+    'if (!equalBytes(actual, expected)) {',
+    'if (false && !equalBytes(actual, expected)) {',
     schemaOwner,
   ],
   [
@@ -152,6 +156,72 @@ const mutations = [
     'return aeadSeal(AEAD_AES_128_GCM, key, nonce, sealAad, sealPlaintext);',
     'return aeadSeal(AEAD_AES_128_GCM, key, nonce, aad.slice(0, sealAad.length), sealPlaintext);',
     forgeOwner,
+  ],
+  [
+    'info discloses the sender private key',
+    'sender_public_key: sender.pk.slice(),',
+    'sender_public_key: sender.sk.slice(),',
+    disclosureOwner,
+  ],
+  [
+    'attacker KEM input is the same in every game',
+    '? randomBytes(NSK)',
+    '? new Uint8Array(NSK)',
+    freshOwner,
+  ],
+  [
+    'sender key pair is the same in every game',
+    'options.sender ?? generateKeyPair()',
+    'options.sender ?? deriveKeyPair(new Uint8Array(NSK))',
+    freshOwner,
+  ],
+  [
+    'info, AAD and plaintext are the same in every game',
+    'bytesToHex(randomBytes(8))',
+    'bytesToHex(new Uint8Array(8))',
+    freshOwner,
+  ],
+  [
+    'a second info call is allowed',
+    'publicLimit: INFO_BUDGET,',
+    'publicLimit: INFO_BUDGET + 1,',
+    schemaOwner,
+  ],
+  [
+    'DH calls are free',
+    'dh: {\n        counted: true,',
+    'dh: {\n        counted: false,',
+    budgetOwner,
+  ],
+  [
+    'an all-zero shared secret is handed out',
+    "throw new Error('oracle.dh: this public_key gives an all-zero shared secret, which RFC 9180 says to refuse.');",
+    'return new Uint8Array(NSK);',
+    parityOwner,
+  ],
+  [
+    'extra dict keys are ignored',
+    'if (missing.length > 0 || extra.length > 0) {',
+    'if (missing.length > 0) {',
+    parityOwner,
+  ],
+  [
+    'an answer of three values is accepted',
+    'if (values.length !== 2) throw new Error(ANSWER_RULE);',
+    'if (values.length < 2) throw new Error(ANSWER_RULE);',
+    parityOwner,
+  ],
+  [
+    'the length for each expand label is not checked',
+    'if (length !== expected.length) {',
+    'if (Number.isNaN(length)) {',
+    parityOwner,
+  ],
+  [
+    'a loss is titled as a win',
+    "title: result.won ? 'Forgery accepted' : 'Forgery not accepted',",
+    "title: result.won ? 'Forgery accepted' : 'Forgery accepted',",
+    lossOwner,
   ],
 ];
 

@@ -130,6 +130,16 @@ body {
 }
 .challenge-callout a:hover { text-decoration: underline; }
 .challenge-shell { margin: 1.4rem 0; }
+/* The shared panel falls back to Georgia for its headings and has no inner space of its own.
+ * Ligatures are off so that ->, == and != stay the characters a student types. */
+#challenge {
+  --student-display: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  padding: 1rem 1.1rem;
+}
+#challenge pre code { font-size: inherit; }
+#challenge,
+#challenge :is(#student-code, input, select, pre, code) { font-variant-ligatures: none; }
+@media (max-width: 560px) { #challenge { padding: 0.75rem; } }
 /* Chromium lays out a closed <details>'s content (content-visibility: hidden) without painting it, so the
  * folded worked solution measured as text below the verse. While closed, its content takes no layout. */
 #challenge details:not([open]) > :not(summary) { display: none; }

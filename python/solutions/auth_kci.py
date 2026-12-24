@@ -1,7 +1,8 @@
 def forge(oracle) -> tuple[bytes, bytes]:
     info = oracle.info()
-    enc = oracle.derive_public(info["forge_ikm"])
+    enc = oracle.derive_public(info["forge_ikm"])  # your one-time public key
 
+    # The recipient computes DH(skR, enc) and DH(skR, pkS). You have skR, so you can too.
     dh1 = oracle.dh({
         "private_key": info["recipient_private_key"],
         "public_key": enc,
@@ -10,6 +11,8 @@ def forge(oracle) -> tuple[bytes, bytes]:
         "private_key": info["recipient_private_key"],
         "public_key": info["sender_public_key"],
     })
+
+    # The KEM step: both DH values and all three public keys give the shared secret.
     kem_context = enc + info["recipient_public_key"] + info["sender_public_key"]
     eae_prk = oracle.labeled_extract({
         "suite_id": info["kem_suite_id"],
@@ -25,6 +28,7 @@ def forge(oracle) -> tuple[bytes, bytes]:
         "length": 32,
     })
 
+    # The key schedule. Auth mode uses no pre-shared key, so those inputs are empty.
     psk_id_hash = oracle.labeled_extract({
         "suite_id": info["hpke_suite_id"],
         "salt": b"",
@@ -58,6 +62,8 @@ def forge(oracle) -> tuple[bytes, bytes]:
         "info": key_schedule_context,
         "length": 12,
     })
+
+    # Seal the chosen plaintext as the first message, whose nonce is base_nonce itself.
     ciphertext = oracle.aead_seal({
         "key": key,
         "nonce": nonce,

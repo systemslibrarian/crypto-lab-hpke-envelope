@@ -1,19 +1,32 @@
-"""Native home-practice model of the HPKE Auth KCI Challenge."""
+"""The key-compromise impersonation game of the HPKE Envelope Challenge, for your own computer.
+
+The recipient's private key skR has leaked; the sender's private key skS has not.
+Your program gets skR, both public keys and one HPKE step per call, and must make
+an RFC 9180 Auth-mode pair (enc, ciphertext) that the recipient accepts as a
+message from the sender.
+
+On the page the same game runs in src/challenge/auth-kci-forgery.ts with the
+lab's own HPKE code. This file computes every step with Python's hashlib and hmac
+and the `cryptography` package instead. The rules, limits, order of checks and
+words are the page's: fixtures/decisions.json holds both to them.
+
+This file is for this classroom game only.
+"""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from hmac import new as hmac_new
 from secrets import token_bytes
 from typing import Any
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PrivateKey,
     X25519PublicKey,
 )
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cryptography.exceptions import InvalidTag
 
 MODE_AUTH = 0x02
 NSK = 32
@@ -24,6 +37,7 @@ NT = 16
 NK = 16
 INFO_BUDGET = 1
 PRIMITIVE_BUDGET = 11
+CALL_PLAN = {"derive_public": 1, "dh": 2, "labeled_extract": 4, "labeled_expand": 3, "aead_seal": 1}
 KEM_SUITE_ID = b"KEM" + (0x0020).to_bytes(2, "big")
 HPKE_SUITE_ID = (
     b"HPKE"
@@ -103,241 +117,308 @@ def _dh(private_key: bytes, public_key: bytes) -> bytes:
     return shared
 
 
-def _record(value: Any, fields: tuple[str, ...], where: str) -> dict[str, Any]:
-    if not isinstance(value, dict) or set(value) != set(fields):
-        raise TypeError(f"{where} requires exactly: {', '.join(fields)}")
-    return value
+class GameError(Exception):
+    """A broken rule. The game ends as an error: never a win, never a loss."""
 
 
-def _bytes(value: Any, where: str, length: int | None = None, maximum: int = 512) -> bytes:
-    if not isinstance(value, bytes):
-        raise TypeError(f"{where} must be bytes")
-    if length is not None and len(value) != length:
-        raise ValueError(f"{where} must be exactly {length} bytes")
-    if len(value) > maximum:
-        raise ValueError(f"{where} is too long")
-    return value
-
-
-@dataclass(frozen=True)
-class Judgement:
+@dataclass
+class Outcome:
     won: bool
-    auth_opened: bool
-    exact_plaintext: bool
-    returned_derived_enc: bool
-    returned_sealed_ciphertext: bool
-    exact_primitive_plan: bool
-    info_calls: int
-    primitive_calls: int
+    title: str
+    detail: str
+    record: dict[str, Any] = field(default_factory=dict)
 
 
-class Oracle:
-    def __init__(self) -> None:
-        self.recipient_sk, self.recipient_pk = _derive_key_pair(token_bytes(NSK))
-        self.sender_sk, self.sender_pk = _derive_key_pair(token_bytes(NSK))
-        suffix = token_bytes(8).hex()
-        self.info_bytes = f"hpke-envelope/challenge/v1/{suffix}".encode()
-        self.aad = f"claimed-sender=Sara;recipient=Ravi;context={suffix}".encode()
-        self.plaintext = f"approved transfer {suffix}".encode()
-        self.forge_ikm = token_bytes(NSK)
-        self._reset_counts()
+# ─── what a program may send (the page's checks, in the page's order) ────────
 
-    def _reset_counts(self) -> None:
-        self.info_calls = 0
-        self.primitive_calls = 0
-        self.method_counts: dict[str, int] = {}
-        self.outputs: dict[str, list[bytes]] = {}
+def _describe(value: Any) -> str:
+    if value is None:
+        return "None"
+    if isinstance(value, bool):
+        return "True or False"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "text"
+    return "a dict"
 
-    @classmethod
-    def from_fixture(cls, fixture: dict[str, Any]) -> "Oracle":
-        oracle = cls.__new__(cls)
-        oracle.recipient_sk = bytes.fromhex(fixture["recipient_private_key_hex"])
-        oracle.recipient_pk = bytes.fromhex(fixture["recipient_public_key_hex"])
-        oracle.sender_sk = bytes.fromhex(fixture["sender_private_key_hex"])
-        oracle.sender_pk = bytes.fromhex(fixture["sender_public_key_hex"])
-        oracle.info_bytes = bytes.fromhex(fixture["info_hex"])
-        oracle.aad = bytes.fromhex(fixture["aad_hex"])
-        oracle.plaintext = bytes.fromhex(fixture["plaintext_hex"])
-        oracle.forge_ikm = bytes.fromhex(fixture["forge_ikm_hex"])
-        if _public_bytes(_private(oracle.recipient_sk)) != oracle.recipient_pk:
-            raise ValueError("fixture recipient key pair does not match")
-        if _public_bytes(_private(oracle.sender_sk)) != oracle.sender_pk:
-            raise ValueError("fixture sender key pair does not match")
-        oracle._reset_counts()
-        return oracle
 
-    def _charge(self, method: str) -> None:
-        self.primitive_calls += 1
-        self.method_counts[method] = self.method_counts.get(method, 0) + 1
-        if self.primitive_calls > PRIMITIVE_BUDGET:
-            raise RuntimeError(f"primitive budget exceeded: {PRIMITIVE_BUDGET} calls")
+def _bytes(value: Any, where: str, *, exact: int | None = None, maximum: int | None = None) -> bytes:
+    """Bytes, or a list of whole numbers 0-255 (32.0 is the whole number 32, as on the page)."""
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        data = bytes(memoryview(value))
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            if type(item) not in (int, float) or item != int(item) or not 0 <= item <= 255:
+                raise GameError(f"{where} must be bytes, but item {index} of the list is not a whole number from 0 to 255.")
+        data = bytes(int(item) for item in value)
+    else:
+        raise GameError(f"{where} must be bytes, but it is {_describe(value)}.")
+    if exact is not None and len(data) != exact:
+        raise GameError(f"{where} must be exactly {exact} bytes, but it has {len(data)}.")
+    if maximum is not None and len(data) > maximum:
+        raise GameError(f"{where} may have at most {maximum} bytes, but it has {len(data)}.")
+    return data
 
-    def _save(self, method: str, value: bytes) -> bytes:
-        self.outputs.setdefault(method, []).append(value)
-        return value
 
-    def info(self) -> dict[str, Any]:
-        self.info_calls += 1
-        if self.info_calls > INFO_BUDGET:
-            raise RuntimeError("oracle.info() may be called exactly once")
+def _record(value: Any, method: str, keys: tuple[str, ...]) -> dict[str, Any]:
+    rule = f"oracle.{method} needs one dict with exactly these keys: {', '.join(keys)}."
+    if not isinstance(value, dict):
+        raise GameError(rule)
+    missing = [key for key in keys if key not in value]
+    extra = [str(key) for key in value if key not in keys]
+    if missing:
+        rule += f" Missing: {', '.join(missing)}."
+    if extra:
+        rule += f" Unexpected: {', '.join(extra)}."
+    if missing or extra:
+        raise GameError(rule)
+    return value
+
+
+def _same_suite(suite_id: bytes, expected: bytes, method: str, label: str) -> None:
+    if suite_id != expected:
+        name = "kem_suite_id" if expected == KEM_SUITE_ID else "hpke_suite_id"
+        raise GameError(f'oracle.{method}: the label {label} needs the suite_id info["{name}"].')
+
+
+# ─── the recipient: SetupAuthR and Open (RFC 9180, sections 4.1, 5.1 and 5.2) ─
+
+def recipient_open(
+    enc: bytes, ciphertext: bytes, recipient_sk: bytes, sender_pk: bytes, info: bytes, aad: bytes,
+) -> bytes | None:
+    """The plaintext, or None when the recipient refuses."""
+    try:
+        dh = _dh(recipient_sk, enc) + _dh(recipient_sk, sender_pk)
+        kem_context = enc + _public_bytes(_private(recipient_sk)) + sender_pk
+        eae_prk = _labeled_extract(KEM_SUITE_ID, b"", "eae_prk", dh)
+        shared_secret = _labeled_expand(KEM_SUITE_ID, eae_prk, "shared_secret", kem_context, NH)
+        psk_id_hash = _labeled_extract(HPKE_SUITE_ID, b"", "psk_id_hash", b"")
+        info_hash = _labeled_extract(HPKE_SUITE_ID, b"", "info_hash", info)
+        context = bytes([MODE_AUTH]) + psk_id_hash + info_hash
+        secret = _labeled_extract(HPKE_SUITE_ID, shared_secret, "secret", b"")
+        key = _labeled_expand(HPKE_SUITE_ID, secret, "key", context, NK)
+        nonce = _labeled_expand(HPKE_SUITE_ID, secret, "base_nonce", context, NN)
+        return AESGCM(key).decrypt(nonce, ciphertext, aad)
+    except (InvalidTag, ValueError):
+        return None
+
+
+class Game:
+    """One fresh game. Every secret is drawn with the `secrets` module."""
+
+    def __init__(self, fixture: dict[str, Any] | None = None) -> None:
+        if fixture is None:
+            self._recipient_sk, self._recipient_pk = _derive_key_pair(token_bytes(NSK))
+            _, self._sender_pk = _derive_key_pair(token_bytes(NSK))
+            suffix = token_bytes(8).hex()
+            self._info = f"hpke-envelope/challenge/v1/{suffix}".encode()
+            self._aad = f"claimed-sender=Sara;recipient=Ravi;context={suffix}".encode()
+            self._plaintext = f"approved transfer {suffix}".encode()
+            self._forge_ikm = token_bytes(NSK)
+        else:
+            self._recipient_sk = bytes.fromhex(fixture["recipient_private_key_hex"])
+            self._recipient_pk = bytes.fromhex(fixture["recipient_public_key_hex"])
+            self._sender_pk = bytes.fromhex(fixture["sender_public_key_hex"])
+            self._info = bytes.fromhex(fixture["info_hex"])
+            self._aad = bytes.fromhex(fixture["aad_hex"])
+            self._plaintext = bytes.fromhex(fixture["plaintext_hex"])
+            self._forge_ikm = bytes.fromhex(fixture["forge_ikm_hex"])
+            if _public_bytes(_private(self._recipient_sk)) != self._recipient_pk:
+                raise ValueError("fixture recipient key pair does not match")
+        self._info_calls = 0
+        self._counted = 0
+        self._outputs: dict[str, list[bytes]] = {method: [] for method in CALL_PLAN}
+        self._closed = False
+        self._failed = False
+
+    def _check_open(self) -> None:
+        if self._closed or self._failed:
+            raise GameError("This game has ended. Start a fresh game.")
+
+    def _call(self, method: str, step: Any, argument: Any) -> bytes:
+        """One counted call: charge the budget first, then check the argument, as on the page."""
+        self._check_open()
+        try:
+            self._counted += 1
+            if self._counted > PRIMITIVE_BUDGET:
+                raise GameError(
+                    f"Over budget: this game allows {PRIMITIVE_BUDGET} oracle calls, and your program made call number "
+                    f"{self._counted} (oracle.{method}). The game ends as an error, never a win."
+                )
+            output = step(argument)
+        except Exception:
+            self._failed = True
+            raise
+        self._outputs[method].append(output)
+        return output
+
+    def info(self, argument: Any = None) -> dict[str, Any]:
+        """The leaked key and every public value. Once per game; it is not a counted call."""
+        self._check_open()
+        try:
+            self._info_calls += 1
+            if self._info_calls > INFO_BUDGET:
+                raise GameError(f"This game allows at most {INFO_BUDGET} calls to its public helper oracles.")
+            if not (argument is None or (isinstance(argument, (list, tuple)) and len(argument) == 0)):
+                raise GameError("Call oracle.info() with no argument.")
+        except Exception:
+            self._failed = True
+            raise
         return {
-            "recipient_private_key": self.recipient_sk,
-            "recipient_public_key": self.recipient_pk,
-            "sender_public_key": self.sender_pk,
+            "recipient_private_key": self._recipient_sk,
+            "recipient_public_key": self._recipient_pk,
+            "sender_public_key": self._sender_pk,
             "kem_suite_id": KEM_SUITE_ID,
             "hpke_suite_id": HPKE_SUITE_ID,
             "mode": MODE_AUTH,
             "aead": "AES-128-GCM",
-            "info": self.info_bytes,
-            "aad": self.aad,
-            "plaintext": self.plaintext,
-            "forge_ikm": self.forge_ikm,
+            "info": self._info,
+            "aad": self._aad,
+            "plaintext": self._plaintext,
+            "forge_ikm": self._forge_ikm,
             "enc_bytes": NPK,
             "tag_bytes": NT,
             "primitive_budget": PRIMITIVE_BUDGET,
             "sender_private_key_disclosed": False,
-            "call_plan": (
-                "derive_public ×1; dh ×2; labeled_extract ×4; "
-                "labeled_expand ×3; aead_seal ×1"
-            ),
+            "call_plan": "; ".join(f"{method} ×{count}" for method, count in CALL_PLAN.items()),
         }
 
-    def derive_public(self, ikm: bytes) -> bytes:
-        self._charge("derive_public")
-        _, public_key = _derive_key_pair(_bytes(ikm, "derive_public IKM", NSK))
-        return self._save("derive_public", public_key)
+    def derive_public(self, argument: Any = None) -> bytes:
+        def step(argument: Any) -> bytes:
+            return _derive_key_pair(_bytes(argument, "oracle.derive_public: ikm", exact=NSK))[1]
 
-    def dh(self, value: dict[str, Any]) -> bytes:
-        self._charge("dh")
-        record = _record(value, ("private_key", "public_key"), "oracle.dh")
-        shared = _dh(
-            _bytes(record["private_key"], "dh private_key", NSK),
-            _bytes(record["public_key"], "dh public_key", NPK),
-        )
-        return self._save("dh", shared)
+        return self._call("derive_public", step, argument)
 
-    def labeled_extract(self, value: dict[str, Any]) -> bytes:
-        self._charge("labeled_extract")
-        record = _record(value, ("suite_id", "salt", "label", "ikm"), "oracle.labeled_extract")
-        suite_id = _bytes(record["suite_id"], "extract suite_id", maximum=16)
-        salt = _bytes(record["salt"], "extract salt", maximum=NH)
-        ikm = _bytes(record["ikm"], "extract ikm", maximum=512)
-        label = record["label"]
-        if not isinstance(label, str):
-            raise TypeError("extract label must be text")
-        if label == "eae_prk":
-            expected = KEM_SUITE_ID
-        elif label in {"psk_id_hash", "info_hash", "secret"}:
-            expected = HPKE_SUITE_ID
-        else:
-            raise ValueError("unsupported labeled_extract label")
-        if suite_id != expected:
-            raise ValueError("labeled_extract suite identifier does not match the label")
-        return self._save(
-            "labeled_extract", _labeled_extract(suite_id, salt, label, ikm),
-        )
+    def dh(self, argument: Any = None) -> bytes:
+        def step(argument: Any) -> bytes:
+            record = _record(argument, "dh", ("private_key", "public_key"))
+            private_key = _bytes(record["private_key"], "oracle.dh: private_key", exact=NSK)
+            public_key = _bytes(record["public_key"], "oracle.dh: public_key", exact=NPK)
+            try:
+                return _dh(private_key, public_key)
+            except ValueError:
+                raise GameError(
+                    "oracle.dh: this public_key gives an all-zero shared secret, which RFC 9180 says to refuse."
+                ) from None
 
-    def labeled_expand(self, value: dict[str, Any]) -> bytes:
-        self._charge("labeled_expand")
-        record = _record(
-            value, ("suite_id", "prk", "label", "info", "length"),
-            "oracle.labeled_expand",
-        )
-        suite_id = _bytes(record["suite_id"], "expand suite_id", maximum=16)
-        prk = _bytes(record["prk"], "expand prk", NH)
-        expand_info = _bytes(record["info"], "expand info", maximum=512)
-        label = record["label"]
-        length = record["length"]
-        expected = {
-            "shared_secret": (KEM_SUITE_ID, NH),
-            "key": (HPKE_SUITE_ID, NK),
-            "base_nonce": (HPKE_SUITE_ID, NN),
-        }.get(label)
-        if expected is None or not isinstance(length, int):
-            raise ValueError("unsupported labeled_expand label or length")
-        if suite_id != expected[0] or length != expected[1]:
-            raise ValueError("labeled_expand suite identifier or length is wrong")
-        return self._save(
-            "labeled_expand",
-            _labeled_expand(suite_id, prk, label, expand_info, length),
-        )
+        return self._call("dh", step, argument)
 
-    def aead_seal(self, value: dict[str, Any]) -> bytes:
-        self._charge("aead_seal")
-        record = _record(value, ("key", "nonce", "aad", "plaintext"), "oracle.aead_seal")
-        key = _bytes(record["key"], "seal key", NK)
-        nonce = _bytes(record["nonce"], "seal nonce", NN)
-        aad = _bytes(record["aad"], "seal AAD", maximum=512)
-        plaintext = _bytes(record["plaintext"], "seal plaintext", maximum=4096)
-        return self._save("aead_seal", AESGCM(key).encrypt(nonce, plaintext, aad))
+    def labeled_extract(self, argument: Any = None) -> bytes:
+        def step(argument: Any) -> bytes:
+            record = _record(argument, "labeled_extract", ("suite_id", "salt", "label", "ikm"))
+            suite_id = _bytes(record["suite_id"], "oracle.labeled_extract: suite_id", maximum=16)
+            salt = _bytes(record["salt"], "oracle.labeled_extract: salt", maximum=NH)
+            ikm = _bytes(record["ikm"], "oracle.labeled_extract: ikm", maximum=512)
+            label = record["label"]
+            if label == "eae_prk":
+                _same_suite(suite_id, KEM_SUITE_ID, "labeled_extract", label)
+            elif label in ("psk_id_hash", "info_hash", "secret"):
+                _same_suite(suite_id, HPKE_SUITE_ID, "labeled_extract", label)
+            else:
+                raise GameError('oracle.labeled_extract: label must be "eae_prk", "psk_id_hash", "info_hash" or "secret".')
+            return _labeled_extract(suite_id, salt, label, ikm)
 
-    def _exact_plan(self) -> bool:
-        return self.info_calls == INFO_BUDGET and self.method_counts == {
-            "derive_public": 1,
-            "dh": 2,
-            "labeled_extract": 4,
-            "labeled_expand": 3,
-            "aead_seal": 1,
-        } and self.primitive_calls == PRIMITIVE_BUDGET
+        return self._call("labeled_extract", step, argument)
 
-    def judge(self, answer: tuple[bytes, bytes]) -> Judgement:
-        if not isinstance(answer, tuple) or len(answer) != 2:
-            raise TypeError("forge(oracle) must return exactly (enc, ciphertext)")
-        enc = _bytes(answer[0], "returned enc", NPK)
-        ciphertext = _bytes(
-            answer[1], "returned ciphertext", len(self.plaintext) + NT,
-            maximum=4096 + NT,
-        )
-        auth_opened = False
-        exact_plaintext = False
+    def labeled_expand(self, argument: Any = None) -> bytes:
+        def step(argument: Any) -> bytes:
+            record = _record(argument, "labeled_expand", ("suite_id", "prk", "label", "info", "length"))
+            suite_id = _bytes(record["suite_id"], "oracle.labeled_expand: suite_id", maximum=16)
+            prk = _bytes(record["prk"], "oracle.labeled_expand: prk", exact=NH)
+            expand_info = _bytes(record["info"], "oracle.labeled_expand: info", maximum=512)
+            label, length = record["label"], record["length"]
+            if label == "shared_secret":
+                suite, size = KEM_SUITE_ID, NH
+            elif label == "key":
+                suite, size = HPKE_SUITE_ID, NK
+            elif label == "base_nonce":
+                suite, size = HPKE_SUITE_ID, NN
+            else:
+                raise GameError('oracle.labeled_expand: label must be "shared_secret", "key" or "base_nonce".')
+            _same_suite(suite_id, suite, "labeled_expand", label)
+            if length != size:
+                raise GameError(f"oracle.labeled_expand: the label {label} needs length {size}.")
+            return _labeled_expand(suite_id, prk, label, expand_info, size)
+
+        return self._call("labeled_expand", step, argument)
+
+    def aead_seal(self, argument: Any = None) -> bytes:
+        def step(argument: Any) -> bytes:
+            record = _record(argument, "aead_seal", ("key", "nonce", "aad", "plaintext"))
+            key = _bytes(record["key"], "oracle.aead_seal: key", exact=NK)
+            nonce = _bytes(record["nonce"], "oracle.aead_seal: nonce", exact=NN)
+            aad = _bytes(record["aad"], "oracle.aead_seal: aad", maximum=512)
+            plaintext = _bytes(record["plaintext"], "oracle.aead_seal: plaintext", maximum=4096)
+            return AESGCM(key).encrypt(nonce, plaintext, aad)
+
+        return self._call("aead_seal", step, argument)
+
+    def finish(self, answer: Any) -> Outcome:
+        """Judge the program's answer. A wrong type or length ends the game as an error."""
+        self._check_open()
+        rule = "forge(oracle) must return exactly the tuple (enc, ciphertext)."
         try:
-            dh_input = _dh(self.recipient_sk, enc) + _dh(self.recipient_sk, self.sender_pk)
-            kem_context = enc + self.recipient_pk + self.sender_pk
-            eae_prk = _labeled_extract(KEM_SUITE_ID, b"", "eae_prk", dh_input)
-            shared_secret = _labeled_expand(
-                KEM_SUITE_ID, eae_prk, "shared_secret", kem_context, NH,
-            )
-            psk_id_hash = _labeled_extract(HPKE_SUITE_ID, b"", "psk_id_hash", b"")
-            info_hash = _labeled_extract(
-                HPKE_SUITE_ID, b"", "info_hash", self.info_bytes,
-            )
-            schedule_context = bytes([MODE_AUTH]) + psk_id_hash + info_hash
-            secret = _labeled_extract(
-                HPKE_SUITE_ID, shared_secret, "secret", b"",
-            )
-            key = _labeled_expand(
-                HPKE_SUITE_ID, secret, "key", schedule_context, NK,
-            )
-            nonce = _labeled_expand(
-                HPKE_SUITE_ID, secret, "base_nonce", schedule_context, NN,
-            )
-            opened = AESGCM(key).decrypt(nonce, ciphertext, self.aad)
-            auth_opened = True
-            exact_plaintext = opened == self.plaintext
-        except (InvalidTag, ValueError):
-            pass
+            # The page's Python runner turns a returned tuple into {"message": ..., "tag": ...}.
+            if isinstance(answer, dict) and set(answer) == {"message", "tag"}:
+                answer = [answer["message"], answer["tag"]]
+            if not isinstance(answer, (list, tuple)) or len(answer) != 2:
+                raise GameError(rule)
+            enc = _bytes(answer[0], "The returned enc", exact=NPK)
+            ciphertext = _bytes(answer[1], "The returned ciphertext", exact=len(self._plaintext) + NT)
+        except Exception:
+            self._failed = True
+            raise
+        self._closed = True
+        opened = recipient_open(enc, ciphertext, self._recipient_sk, self._sender_pk, self._info, self._aad)
+        return judge(opened, self._plaintext, enc, ciphertext, self._outputs, self._info_calls)
 
-        returned_derived = bool(self.outputs.get("derive_public")) and (
-            self.outputs["derive_public"][0] == enc
+
+def judge(
+    opened: bytes | None, plaintext: bytes, enc: bytes, ciphertext: bytes,
+    outputs: dict[str, list[bytes]], info_calls: int,
+) -> Outcome:
+    """The page's five conditions, in the page's order."""
+    auth_opened = opened is not None
+    exact_plaintext = opened == plaintext
+    derived_enc = outputs["derive_public"][:1] == [enc]
+    sealed_ciphertext = outputs["aead_seal"][:1] == [ciphertext]
+    counted = sum(len(values) for values in outputs.values())
+    exact_plan = info_calls == INFO_BUDGET and {method: len(values) for method, values in outputs.items()} == CALL_PLAN
+    won = auth_opened and exact_plaintext and derived_enc and sealed_ciphertext and exact_plan
+    if won:
+        detail = (
+            "The recipient opened your ciphertext in Auth mode as a message from the sender and got the chosen plaintext. "
+            "Your program never had the sender’s private key skS."
         )
-        returned_sealed = bool(self.outputs.get("aead_seal")) and (
-            self.outputs["aead_seal"][0] == ciphertext
+    elif not auth_opened:
+        detail = (
+            "The recipient refused (enc, ciphertext). In Auth mode it opens only a ciphertext sealed with the key and nonce "
+            "that it computes itself from enc, skR, pkS and info, and with the same aad."
         )
-        exact_plan = self._exact_plan()
-        won = (
-            auth_opened
-            and exact_plaintext
-            and returned_derived
-            and returned_sealed
-            and exact_plan
+    elif not exact_plaintext:
+        detail = "The recipient opened your ciphertext, but the message inside is not the chosen plaintext."
+    elif not derived_enc:
+        detail = "The recipient accepted your forgery, but this game needs the enc that your derive_public call returned."
+    elif not sealed_ciphertext:
+        detail = "The recipient accepted your forgery, but this game needs the ciphertext that your aead_seal call returned."
+    else:
+        detail = (
+            "The recipient accepted your forgery, but this game needs one info call and exactly the "
+            f"{PRIMITIVE_BUDGET} planned calls."
         )
-        return Judgement(
-            won=won,
-            auth_opened=auth_opened,
-            exact_plaintext=exact_plaintext,
-            returned_derived_enc=returned_derived,
-            returned_sealed_ciphertext=returned_sealed,
-            exact_primitive_plan=exact_plan,
-            info_calls=self.info_calls,
-            primitive_calls=self.primitive_calls,
-        )
+    return Outcome(
+        won=won,
+        title="Forgery accepted" if won else "Forgery not accepted",
+        detail=detail,
+        record={
+            "auth_opened": auth_opened,
+            "exact_plaintext": exact_plaintext,
+            "returned_derived_enc": derived_enc,
+            "returned_sealed_ciphertext": sealed_ciphertext,
+            "exact_primitive_plan": exact_plan,
+            "info_calls": info_calls,
+            "counted_calls": counted,
+            "primitive_budget": PRIMITIVE_BUDGET,
+        },
+    )

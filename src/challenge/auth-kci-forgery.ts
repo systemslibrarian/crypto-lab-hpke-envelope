@@ -1,7 +1,6 @@
 import {
   createBudgetedGame,
   readBytes,
-  readRecord,
   type KitJudgement,
   type KitLogEntry,
   type StudentGame,
@@ -106,8 +105,63 @@ function copyBounded(value: Uint8Array, where: string, max = 512): Uint8Array {
   return readBytes(value, where, { max });
 }
 
-function sameSuite(actual: Uint8Array, expected: Uint8Array, where: string): void {
-  if (!equalBytes(actual, expected)) throw new Error(`${where} is not the published RFC 9180 suite identifier.`);
+/** What arrived, in the words of the student's Python program. */
+function describe(value: unknown): string {
+  if (value === null || value === undefined) return 'None';
+  if (typeof value === 'boolean') return 'True or False';
+  if (typeof value === 'number') return 'a number';
+  if (typeof value === 'string') return 'text';
+  return 'a dict';
+}
+
+/** Bytes from the student's program; a list of whole numbers 0-255 is read as bytes too.
+ * python/oracle.py has the same checks and words, and python/fixtures/decisions.json holds both to them. */
+function studentBytes(value: unknown, where: string, rule: { readonly exact: number } | { readonly max: number }): Uint8Array {
+  if (!(value instanceof Uint8Array) && !Array.isArray(value)) {
+    throw new TypeError(`${where} must be bytes, but it is ${describe(value)}.`);
+  }
+  const items: ArrayLike<unknown> = value;
+  const bytes = new Uint8Array(items.length);
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (typeof item !== 'number' || !Number.isInteger(item) || item < 0 || item > 255) {
+      throw new TypeError(`${where} must be bytes, but item ${index} of the list is not a whole number from 0 to 255.`);
+    }
+    bytes[index] = item;
+  }
+  if ('exact' in rule && bytes.length !== rule.exact) {
+    throw new Error(`${where} must be exactly ${rule.exact} bytes, but it has ${bytes.length}.`);
+  }
+  if ('max' in rule && bytes.length > rule.max) {
+    throw new Error(`${where} may have at most ${rule.max} bytes, but it has ${bytes.length}.`);
+  }
+  return bytes;
+}
+
+/** The one dict that an oracle method takes, with exactly the named keys. */
+function callRecord(argument: unknown, method: string, keys: readonly string[]): Record<string, unknown> {
+  const rule = `oracle.${method} needs one dict with exactly these keys: ${keys.join(', ')}.`;
+  if (!argument || typeof argument !== 'object' || Array.isArray(argument) || argument instanceof Uint8Array) {
+    throw new TypeError(rule);
+  }
+  const sent = Object.keys(argument);
+  const missing = keys.filter((key) => !sent.includes(key));
+  const extra = sent.filter((key) => !keys.includes(key));
+  if (missing.length > 0 || extra.length > 0) {
+    throw new TypeError([
+      rule,
+      ...(missing.length > 0 ? [`Missing: ${missing.join(', ')}.`] : []),
+      ...(extra.length > 0 ? [`Unexpected: ${extra.join(', ')}.`] : []),
+    ].join(' '));
+  }
+  return argument as Record<string, unknown>;
+}
+
+function sameSuite(actual: Uint8Array, expected: Uint8Array, method: string, label: string): void {
+  if (!equalBytes(actual, expected)) {
+    const name = expected === KEM_SUITE_ID ? 'kem_suite_id' : 'hpke_suite_id';
+    throw new Error(`oracle.${method}: the label ${label} needs the suite_id info["${name}"].`);
+  }
 }
 
 function exactCallPlan(log: readonly KitLogEntry[]): boolean {
@@ -178,20 +232,20 @@ export async function evaluateAuthKciForgery(
   };
 }
 
+const ANSWER_RULE = 'forge(oracle) must return exactly the tuple (enc, ciphertext).';
+
+/** The Python runner sends a tuple of two bytes values as { message, tag }, and a list as an array. */
 function parseAnswer(raw: unknown, plaintextLength: number): AuthForgeryAnswer {
-  const values = Array.isArray(raw) && raw.length === 2
-    ? raw
-    : (() => {
-        try {
-          const adapted = readRecord(raw, ['message', 'tag']);
-          return [adapted.message, adapted.tag];
-        } catch {
-          throw new Error('forge(oracle) must return exactly the tuple (enc, ciphertext).');
-        }
-      })();
+  let values: readonly unknown[];
+  if (Array.isArray(raw)) values = raw;
+  else if (raw && typeof raw === 'object' && Object.keys(raw).sort().join() === 'message,tag') {
+    const pair = raw as Record<string, unknown>;
+    values = [pair.message, pair.tag];
+  } else throw new Error(ANSWER_RULE);
+  if (values.length !== 2) throw new Error(ANSWER_RULE);
   return {
-    enc: readBytes(values[0], 'forge(oracle) enc', { exact: NPK }),
-    ciphertext: readBytes(values[1], 'forge(oracle) ciphertext', { exact: plaintextLength + NT }),
+    enc: studentBytes(values[0], 'The returned enc', { exact: NPK }),
+    ciphertext: studentBytes(values[1], 'The returned ciphertext', { exact: plaintextLength + NT }),
   };
 }
 
@@ -246,33 +300,37 @@ export function createAuthKciChallenge(options: AuthKciOptions = {}): StudentGam
       derive_public: {
         counted: true,
         run(argument: unknown): WireValue {
-          const ikm = readBytes(argument, 'oracle.derive_public(ikm)', { exact: NSK });
+          const ikm = studentBytes(argument, 'oracle.derive_public: ikm', { exact: NSK });
           return deriveKeyPair(ikm).pk;
         },
       },
       dh: {
         counted: true,
         run(argument: unknown): WireValue {
-          const record = readRecord(argument, ['private_key', 'public_key']);
-          const privateKey = readBytes(record.private_key, 'oracle.dh private_key', { exact: NSK });
-          const publicKey = readBytes(record.public_key, 'oracle.dh public_key', { exact: NPK });
-          return dhSharedSecret(privateKey, publicKey);
+          const record = callRecord(argument, 'dh', ['private_key', 'public_key']);
+          const privateKey = studentBytes(record.private_key, 'oracle.dh: private_key', { exact: NSK });
+          const publicKey = studentBytes(record.public_key, 'oracle.dh: public_key', { exact: NPK });
+          try {
+            return dhSharedSecret(privateKey, publicKey);
+          } catch {
+            // With both lengths checked, X25519 can only refuse a public key of small order.
+            throw new Error('oracle.dh: this public_key gives an all-zero shared secret, which RFC 9180 says to refuse.');
+          }
         },
       },
       labeled_extract: {
         counted: true,
         run(argument: unknown): WireValue {
-          const record = readRecord(argument, ['suite_id', 'salt', 'label', 'ikm']);
-          const suiteId = readBytes(record.suite_id, 'oracle.labeled_extract suite_id', { max: 16 });
-          const salt = readBytes(record.salt, 'oracle.labeled_extract salt', { max: NH });
-          const ikm = readBytes(record.ikm, 'oracle.labeled_extract ikm', { max: 512 });
-          if (typeof record.label !== 'string') throw new TypeError('oracle.labeled_extract label must be text.');
+          const record = callRecord(argument, 'labeled_extract', ['suite_id', 'salt', 'label', 'ikm']);
+          const suiteId = studentBytes(record.suite_id, 'oracle.labeled_extract: suite_id', { max: 16 });
+          const salt = studentBytes(record.salt, 'oracle.labeled_extract: salt', { max: NH });
+          const ikm = studentBytes(record.ikm, 'oracle.labeled_extract: ikm', { max: 512 });
           const label = record.label;
-          if (label === 'eae_prk') sameSuite(suiteId, KEM_SUITE_ID, 'eae_prk suite_id');
+          if (label === 'eae_prk') sameSuite(suiteId, KEM_SUITE_ID, 'labeled_extract', label);
           else if (label === 'psk_id_hash' || label === 'info_hash' || label === 'secret') {
-            sameSuite(suiteId, HPKE_SUITE_ID, `${label} suite_id`);
+            sameSuite(suiteId, HPKE_SUITE_ID, 'labeled_extract', label);
           } else {
-            throw new Error('oracle.labeled_extract label must be eae_prk, psk_id_hash, info_hash or secret.');
+            throw new Error('oracle.labeled_extract: label must be "eae_prk", "psk_id_hash", "info_hash" or "secret".');
           }
           return labeledExtract(suiteId, salt, label, ikm);
         },
@@ -280,39 +338,36 @@ export function createAuthKciChallenge(options: AuthKciOptions = {}): StudentGam
       labeled_expand: {
         counted: true,
         run(argument: unknown): WireValue {
-          const record = readRecord(argument, ['suite_id', 'prk', 'label', 'info', 'length']);
-          const suiteId = readBytes(record.suite_id, 'oracle.labeled_expand suite_id', { max: 16 });
-          const prk = readBytes(record.prk, 'oracle.labeled_expand prk', { exact: NH });
-          const expandInfo = readBytes(record.info, 'oracle.labeled_expand info', { max: 512 });
-          if (typeof record.label !== 'string') throw new TypeError('oracle.labeled_expand label must be text.');
-          if (typeof record.length !== 'number' || !Number.isInteger(record.length)) {
-            throw new TypeError('oracle.labeled_expand length must be an integer.');
-          }
-          const expected = record.label === 'shared_secret'
+          const record = callRecord(argument, 'labeled_expand', ['suite_id', 'prk', 'label', 'info', 'length']);
+          const suiteId = studentBytes(record.suite_id, 'oracle.labeled_expand: suite_id', { max: 16 });
+          const prk = studentBytes(record.prk, 'oracle.labeled_expand: prk', { exact: NH });
+          const expandInfo = studentBytes(record.info, 'oracle.labeled_expand: info', { max: 512 });
+          const { label, length } = record;
+          const expected = label === 'shared_secret'
             ? { suite: KEM_SUITE_ID, length: NH }
-            : record.label === 'key'
+            : label === 'key'
               ? { suite: HPKE_SUITE_ID, length: AEAD_NK[AEAD_AES_128_GCM] }
-              : record.label === 'base_nonce'
+              : label === 'base_nonce'
                 ? { suite: HPKE_SUITE_ID, length: NN }
                 : null;
-          if (expected === null) {
-            throw new Error('oracle.labeled_expand label must be shared_secret, key or base_nonce.');
+          if (expected === null || typeof label !== 'string') {
+            throw new Error('oracle.labeled_expand: label must be "shared_secret", "key" or "base_nonce".');
           }
-          sameSuite(suiteId, expected.suite, `${record.label} suite_id`);
-          if (record.length !== expected.length) {
-            throw new Error(`${record.label} must request exactly ${expected.length} bytes.`);
+          sameSuite(suiteId, expected.suite, 'labeled_expand', label);
+          if (length !== expected.length) {
+            throw new Error(`oracle.labeled_expand: the label ${label} needs length ${expected.length}.`);
           }
-          return labeledExpand(suiteId, prk, record.label, expandInfo, record.length);
+          return labeledExpand(suiteId, prk, label, expandInfo, expected.length);
         },
       },
       aead_seal: {
         counted: true,
         async run(argument: unknown): Promise<WireValue> {
-          const record = readRecord(argument, ['key', 'nonce', 'aad', 'plaintext']);
-          const key = readBytes(record.key, 'oracle.aead_seal key', { exact: AEAD_NK[AEAD_AES_128_GCM] });
-          const nonce = readBytes(record.nonce, 'oracle.aead_seal nonce', { exact: NN });
-          const sealAad = readBytes(record.aad, 'oracle.aead_seal aad', { max: 512 });
-          const sealPlaintext = readBytes(record.plaintext, 'oracle.aead_seal plaintext', { max: 4096 });
+          const record = callRecord(argument, 'aead_seal', ['key', 'nonce', 'aad', 'plaintext']);
+          const key = studentBytes(record.key, 'oracle.aead_seal: key', { exact: AEAD_NK[AEAD_AES_128_GCM] });
+          const nonce = studentBytes(record.nonce, 'oracle.aead_seal: nonce', { exact: NN });
+          const sealAad = studentBytes(record.aad, 'oracle.aead_seal: aad', { max: 512 });
+          const sealPlaintext = studentBytes(record.plaintext, 'oracle.aead_seal: plaintext', { max: 4096 });
           return aeadSeal(AEAD_AES_128_GCM, key, nonce, sealAad, sealPlaintext);
         },
       },
@@ -332,18 +387,18 @@ export function createAuthKciChallenge(options: AuthKciOptions = {}): StudentGam
       );
       return {
         won: result.won,
-        title: result.won ? 'Auth-mode forgery accepted' : 'Forgery rejected',
+        title: result.won ? 'Forgery accepted' : 'Forgery not accepted',
         detail: result.won
-          ? 'The authoritative recipient opened the chosen plaintext as RFC 9180 Auth for public pkS, even though skS was never disclosed.'
+          ? 'The recipient opened your ciphertext in Auth mode as a message from the sender and got the chosen plaintext. Your program never had the sender’s private key skS.'
           : !result.authOpened
-            ? 'The authoritative RFC 9180 Auth recipient rejected (enc, ciphertext).'
+            ? 'The recipient refused (enc, ciphertext). In Auth mode it opens only a ciphertext sealed with the key and nonce that it computes itself from enc, skR, pkS and info, and with the same aad.'
             : !result.exactPlaintext
-              ? 'The pair opened, but not to the published chosen plaintext.'
+              ? 'The recipient opened your ciphertext, but the message inside is not the chosen plaintext.'
               : !result.derivedEncReturned
-                ? 'Return the encapsulated key produced by your one derive_public call.'
+                ? 'The recipient accepted your forgery, but this game needs the enc that your derive_public call returned.'
                 : !result.sealedCiphertextReturned
-                  ? 'Return the ciphertext produced by your one AES-GCM seal call.'
-                  : `Use exactly the published ${PRIMITIVE_BUDGET}-call primitive plan and one info call.`,
+                  ? 'The recipient accepted your forgery, but this game needs the ciphertext that your aead_seal call returned.'
+                  : `The recipient accepted your forgery, but this game needs one info call and exactly the ${PRIMITIVE_BUDGET} planned calls.`,
         record: {
           auth_opened: result.authOpened,
           exact_plaintext: result.exactPlaintext,

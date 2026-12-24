@@ -1,12 +1,14 @@
 /// <reference types="node" />
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { aeadOpen } from '../hpke/aead.js';
-import { hexToBytes } from '../hpke/bytes.js';
+import { aeadOpen, aeadSeal } from '../hpke/aead.js';
+import { bytesToHex, hexToBytes } from '../hpke/bytes.js';
 import { AEAD_AES_128_GCM, MODE_AUTH } from '../hpke/consts.js';
-import { type KeyPair } from '../hpke/dhkem.js';
+import { deriveKeyPair, type KeyPair } from '../hpke/dhkem.js';
 import { setupSender } from '../hpke/hpke.js';
+import { labeledExtract } from '../hpke/kdf.js';
+import decisions from '../../python/fixtures/decisions.json';
 import fixture from '../../python/fixtures/auth-kci.json';
 import {
   DH_CALLS,
@@ -28,6 +30,10 @@ const forgeOwner = 'accepts the RFC 9180 recipient-key KCI construction and reje
 const schemaOwner = 'enforces strict primitive records, suite labels, lengths, budgets and result shape';
 const evidenceOwner = 'requires Auth open, exact plaintext, returned oracle outputs and the complete plan';
 const disclosureOwner = 'discloses recipient skR and public pkS without ever disclosing sender skS';
+const parityOwner = 'decides every call and answer as the Python kit does';
+const lossOwner = 'explains each way in which a forgery can miss the win rule';
+const budgetOwner = 'allows 11 counted calls and ends the game at the first broken rule';
+const freshOwner = 'draws every key and value of a game from crypto.getRandomValues';
 
 const recipient: KeyPair = {
   sk: hexToBytes(fixture.recipient_private_key_hex),
@@ -60,16 +66,30 @@ interface Info {
   sender_private_key_disclosed: boolean;
 }
 
-async function solve(game: StudentGame<AuthForgeryAnswer>): Promise<AuthForgeryAnswer> {
+/** Changes to the worked solution, each of which misses one part of the win rule. */
+interface Variant {
+  /** Use this enc instead of the one that derive_public returned. */
+  readonly ownEnc?: Uint8Array;
+  /** The second DH uses enc instead of pkS: the solution without its key idea. */
+  readonly withoutSenderKey?: boolean;
+  /** Compute psk_id_hash in the program instead of asking the oracle: 10 calls. */
+  readonly ownPskIdHash?: boolean;
+  /** Seal in the program and spend the aead_seal call on another message. */
+  readonly ownSeal?: boolean;
+  readonly plaintext?: Uint8Array;
+}
+
+async function solve(game: StudentGame<AuthForgeryAnswer>, variant: Variant = {}): Promise<AuthForgeryAnswer> {
   const info = await game.oracles.info(null) as unknown as Info;
-  const enc = await game.oracles.derive_public(info.forge_ikm) as Uint8Array;
+  const derived = await game.oracles.derive_public(info.forge_ikm) as Uint8Array;
+  const enc = variant.ownEnc ?? derived;
   const dh1 = await game.oracles.dh({
     private_key: info.recipient_private_key,
     public_key: enc,
   }) as Uint8Array;
   const dh2 = await game.oracles.dh({
     private_key: info.recipient_private_key,
-    public_key: info.sender_public_key,
+    public_key: variant.withoutSenderKey ? enc : info.sender_public_key,
   }) as Uint8Array;
   const eaePrk = await game.oracles.labeled_extract({
     suite_id: info.kem_suite_id,
@@ -84,12 +104,14 @@ async function solve(game: StudentGame<AuthForgeryAnswer>): Promise<AuthForgeryA
     info: new Uint8Array([...enc, ...info.recipient_public_key, ...info.sender_public_key]),
     length: 32,
   }) as Uint8Array;
-  const pskIdHash = await game.oracles.labeled_extract({
-    suite_id: info.hpke_suite_id,
-    salt: new Uint8Array(0),
-    label: 'psk_id_hash',
-    ikm: new Uint8Array(0),
-  }) as Uint8Array;
+  const pskIdHash = variant.ownPskIdHash
+    ? labeledExtract(info.hpke_suite_id, new Uint8Array(0), 'psk_id_hash', new Uint8Array(0))
+    : await game.oracles.labeled_extract({
+      suite_id: info.hpke_suite_id,
+      salt: new Uint8Array(0),
+      label: 'psk_id_hash',
+      ikm: new Uint8Array(0),
+    }) as Uint8Array;
   const infoHash = await game.oracles.labeled_extract({
     suite_id: info.hpke_suite_id,
     salt: new Uint8Array(0),
@@ -117,13 +139,44 @@ async function solve(game: StudentGame<AuthForgeryAnswer>): Promise<AuthForgeryA
     info: scheduleContext,
     length: 12,
   }) as Uint8Array;
-  const ciphertext = await game.oracles.aead_seal({
+  const plaintext = variant.plaintext ?? info.plaintext;
+  const sealed = await game.oracles.aead_seal({
     key,
     nonce,
     aad: info.aad,
-    plaintext: info.plaintext,
+    plaintext: variant.ownSeal ? new Uint8Array(plaintext.length) : plaintext,
   }) as Uint8Array;
+  const ciphertext = variant.ownSeal ? await aeadSeal(AEAD_AES_128_GCM, key, nonce, info.aad, plaintext) : sealed;
   return { enc, ciphertext };
+}
+
+/** What the page's Python runner makes of one JSON message: bytes travel as {"__bytes__": hex}. */
+function fromWire(text: string): unknown {
+  return JSON.parse(text, (_key, item: unknown) => {
+    if (item && typeof item === 'object' && Object.keys(item).join() === '__bytes__') {
+      return hexToBytes((item as { __bytes__: string }).__bytes__);
+    }
+    return item;
+  });
+}
+
+interface Decision {
+  readonly wire: string;
+  readonly message?: string;
+  readonly output?: string;
+  readonly won?: boolean;
+  readonly title?: string;
+  readonly detail?: string;
+}
+
+/** The exact words of a refusal, or null when nothing was refused. */
+async function refusal(action: () => unknown): Promise<string | null> {
+  try {
+    await action();
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  }
 }
 
 function log(method: string, counted: boolean, output: WireValue): KitLogEntry {
@@ -227,6 +280,10 @@ describe('HPKE Auth recipient-key KCI Challenge', () => {
     expect(info.sender_public_key).toEqual(sender.pk);
     expect(info.sender_private_key).toBeUndefined();
     expect(info.sender_private_key_disclosed).toBe(false);
+    // No value of info(), under any name, is skS or contains it.
+    const values = Object.values(info).map((value) => (value instanceof Uint8Array ? bytesToHex(value) : String(value)));
+    expect(values.join(' ')).not.toContain(fixture.sender_private_key_hex);
+    expect(Object.keys(info)).toHaveLength(16);
   });
 
   it(schemaOwner, async () => {
@@ -338,5 +395,92 @@ describe('HPKE Auth recipient-key KCI Challenge', () => {
       exactPrimitivePlan: false,
       won: false,
     });
+  });
+
+  it(parityOwner, async () => {
+    expect(decisions.calls.length).toBeGreaterThan(90);
+    for (const { method, wire, message, output } of decisions.calls as (Decision & { method: string })[]) {
+      const game = createAuthKciChallenge(fixtureOptions);
+      if (message !== undefined) {
+        expect(await refusal(() => game.oracles[method]!(fromWire(wire))), `${method} ${wire}`).toBe(message);
+      } else {
+        const got = await game.oracles[method]!(fromWire(wire));
+        if (output !== undefined) expect(bytesToHex(got as Uint8Array), `${method} ${wire}`).toBe(output);
+      }
+    }
+    for (const { wire, message, won, title, detail } of decisions.answers as Decision[]) {
+      const game = createAuthKciChallenge(fixtureOptions);
+      await solve(game);
+      if (message !== undefined) {
+        expect(await refusal(() => game.parseResult(fromWire(wire))), wire).toBe(message);
+      } else {
+        const outcome = await game.finish(game.parseResult(fromWire(wire)));
+        expect([outcome.won, outcome.title, outcome.detail], wire).toEqual([won, title, detail]);
+      }
+    }
+  });
+
+  it(lossOwner, async () => {
+    const other = deriveKeyPair(new Uint8Array(32).fill(7)).pk;
+    const cases: readonly [Variant, string][] = [
+      [{ withoutSenderKey: true }, 'The recipient refused (enc, ciphertext).'],
+      [{ plaintext: new Uint8Array(29) }, 'the message inside is not the chosen plaintext'],
+      [{ ownEnc: other }, 'needs the enc that your derive_public call returned'],
+      [{ ownSeal: true }, 'needs the ciphertext that your aead_seal call returned'],
+      [{ ownPskIdHash: true }, 'needs one info call and exactly the 11 planned calls'],
+    ];
+    expect(fixtureOptions.plaintext.length).toBe(29);
+    for (const [variant, detail] of cases) {
+      const game = createAuthKciChallenge(fixtureOptions);
+      const answer = await solve(game, variant);
+      const outcome = await game.finish(game.parseResult([answer.enc, answer.ciphertext]));
+      expect(outcome.won, detail).toBe(false);
+      expect(outcome.title).toBe('Forgery not accepted');
+      expect(outcome.detail).toContain(detail);
+    }
+  });
+
+  it(budgetOwner, async () => {
+    const full = createAuthKciChallenge(fixtureOptions);
+    await full.oracles.info(null);
+    for (let call = 0; call < PRIMITIVE_BUDGET; call += 1) await full.oracles.derive_public(fixtureOptions.forgeIkm);
+    // The budget is charged before the argument is read.
+    expect(await refusal(() => full.oracles.dh(null))).toBe(
+      'Over budget: this game allows 11 oracle calls, and your program made call number 12 (oracle.dh). The game ends as an error, never a win.',
+    );
+    expect(await refusal(() => full.oracles.info(null))).toBe('This game has ended. Start a fresh game.');
+
+    // A program that catches a refusal and goes on still has no way to win.
+    const caught = createAuthKciChallenge(fixtureOptions);
+    expect(await refusal(() => caught.oracles.dh({}))).toContain('exactly these keys');
+    expect(await refusal(() => solve(caught))).toBe('This game has ended. Start a fresh game.');
+    const answer = { enc: hexToBytes(fixture.enc_hex), ciphertext: hexToBytes(fixture.ciphertext_hex) };
+    expect(await refusal(() => caught.finish(answer))).toBe('This game has ended. Start a fresh game.');
+
+    // The right bytes without any call are not a win.
+    const outcome = await createAuthKciChallenge(fixtureOptions).finish(answer);
+    expect(outcome).toMatchObject({ won: false, record: { auth_opened: true, exact_primitive_plan: false, counted_calls: 0 } });
+  });
+
+  it(freshOwner, async () => {
+    const random = vi.spyOn(crypto, 'getRandomValues');
+    try {
+      createAuthKciChallenge();
+      // Recipient key, sender key, the shared suffix of info, aad and plaintext, and forge_ikm.
+      // (The 16-byte draws are @noble/curves' own, made while it computes a public key.)
+      const sizes = random.mock.calls.map(([out]) => (out as Uint8Array).length);
+      expect(sizes.filter((size) => size !== 16)).toEqual([32, 32, 8, 32]);
+    } finally {
+      random.mockRestore();
+    }
+    const names = ['recipient_private_key', 'sender_public_key', 'info', 'aad', 'plaintext', 'forge_ikm'] as const;
+    const seen = new Set<string>();
+    for (let index = 0; index < 20; index += 1) {
+      const info = await createAuthKciChallenge().oracles.info(null) as unknown as Info;
+      for (const name of names) seen.add(`${name} ${bytesToHex(info[name])}`);
+      seen.add(`check ${bytesToHex(info.recipient_public_key) === bytesToHex(info.sender_public_key)}`);
+    }
+    expect(seen.size).toBe(20 * names.length + 1);
+    expect(seen.has('check false')).toBe(true);
   });
 });

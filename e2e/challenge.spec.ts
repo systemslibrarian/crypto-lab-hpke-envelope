@@ -11,6 +11,10 @@ const BLIND = SOLUTION.replace(
   'return enc, bytes(len(info["plaintext"]) + 16)',
 );
 
+// The control: the solution without its key idea. The second DH does not use the sender's public key.
+const CONTROL = SOLUTION.replace('"public_key": info["sender_public_key"],', '"public_key": enc,');
+const STARTER = readFileSync(new URL('../python/starters/forge.py', import.meta.url), 'utf8');
+
 async function runBatch(page: Page, source: string, trials: number): Promise<number> {
   await page.locator('#student-code').fill(source);
   await page.locator('#student-trials').fill(String(trials));
@@ -72,6 +76,11 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
     expect(await page.locator('[data-challenge-part]').evaluateAll((nodes) =>
       nodes.map((node) => (node as HTMLElement).dataset.challengePart),
     )).toEqual(['title', 'goal', 'intro', 'reference', 'editor', 'execution', 'results', 'solution', 'share', 'kit']);
+    // The shared quick reference lists the return shapes of every lab; here only one is right.
+    await expect(page.locator('#student-python-reference')).toContainText('return enc, ciphertext');
+    await expect(page.locator('#student-python-reference')).not.toContainText("return {'ciphertext': c}");
+    await expect(page.locator('#student-output')).toHaveAttribute('aria-label', 'Printed text of the last game');
+    await expect(page.locator('#student-output')).not.toHaveAttribute('aria-labelledby', /./);
     expect(pyodideRequests).toEqual([]);
   });
 
@@ -87,11 +96,25 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('./#challenge');
     expect(await runBatch(page, SOLUTION, 10)).toBe(10);
+    await expect(page.locator('#student-trial')).toContainText('Forgery accepted');
     const firstId = await page.locator('#student-state').getAttribute('data-run-id');
     await expect(page.locator('#student-stat-explanation')).toContainText('2^-128');
 
     expect(await runBatch(page, BLIND, 10)).toBe(0);
     expect(await page.locator('#student-state').getAttribute('data-run-id')).not.toBe(firstId);
+    await expect(page.locator('#student-trial')).toContainText('The recipient refused (enc, ciphertext).');
+
+    expect(CONTROL).not.toBe(SOLUTION);
+    expect(await runBatch(page, CONTROL, 10)).toBe(0);
+    await expect(page.locator('#student-trial')).toContainText('The recipient refused (enc, ciphertext).');
+  });
+
+  test('the starter runs as it is, prints what arrived and loses every game', async ({ page }) => {
+    await page.goto('./#challenge');
+    expect(await runBatch(page, STARTER, 10)).toBe(0);
+    await expect(page.locator('#student-output')).toContainText('sender_private_key_disclosed = False');
+    const results = await new AxeBuilder({ page }).include('#challenge').analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test('preserves a fresh result on no-op events, retires edits and reruns freshly', async ({ page }) => {
@@ -124,7 +147,21 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
       '    return info["sender_public_key"], bytes(len(info["plaintext"]) + 16)',
       '',
     ].join('\n'));
-    await expect(page.locator('#student-state')).toContainText(/exactly|public_key/i);
+    await expect(page.locator('#student-state')).toContainText(
+      'oracle.dh needs one dict with exactly these keys: private_key, public_key. Missing: public_key.',
+    );
+
+    // Catching the refusal in the program does not save the game.
+    await runForError(page, [
+      'def forge(oracle) -> tuple[bytes, bytes]:',
+      '    try:',
+      '        oracle.dh(bytes(32), bytes(32))',
+      '    except Exception:',
+      '        pass',
+      '    return bytes(32), bytes(48)',
+      '',
+    ].join('\n'));
+    await expect(page.locator('#student-state')).toContainText('oracle.dh needs one dict');
 
     await runForError(page, [
       'def forge(oracle) -> tuple[bytes, bytes]:',
@@ -134,7 +171,9 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
       '    return info["sender_public_key"], bytes(len(info["plaintext"]) + 16)',
       '',
     ].join('\n'));
-    await expect(page.locator('#student-state')).toContainText(/budget|11/i);
+    await expect(page.locator('#student-state')).toContainText(
+      'Over budget: this game allows 11 oracle calls, and your program made call number 12 (oracle.derive_public).',
+    );
     expect(await runBatch(page, SOLUTION, 10)).toBe(10);
   });
 
@@ -144,7 +183,7 @@ test.describe('Python HPKE Auth KCI Challenge', () => {
     await expect(page.locator('#student-state')).toContainText('student marker');
 
     await runForError(page, 'def forge(oracle) -> tuple[bytes, bytes]:\n    return "not a tuple"\n');
-    await expect(page.locator('#student-state')).toContainText('tuple');
+    await expect(page.locator('#student-state')).toContainText('must return exactly the tuple (enc, ciphertext)');
 
     await runForError(page, 'def forge(oracle) -> tuple[bytes, bytes]:\n    while True:\n        pass\n');
     await expect(page.locator('#student-state')).toContainText(/time limit|timed out/i);

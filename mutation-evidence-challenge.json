@@ -1,151 +1,217 @@
 {
-  "recordedAt": "2026-12-18T01:09:30.284Z",
+  "recordedAt": "2026-12-24T10:39:18.742Z",
   "source": "src/challenge/auth-kci-forgery.ts",
-  "expectedMutationCount": 23,
+  "expectedMutationCount": 34,
   "baselinePassed": true,
-  "baselineArtifactSha256": "01f59aac17bb9559ae87ae4c224ef9f24f06f54d46dff7125025fb4e4a09292e",
-  "sourceSha256": "8dfdb675a689a79ce38810e8e219ae030694e0a204bc76d389904d28886ab899",
+  "baselineArtifactSha256": "4354bfd23daade506aa6b1024bfe513afc01602206d205813efa8253800a2a86",
+  "sourceSha256": "db61c80df33894e78bb601307018f2c9c39303ac14ed945b55e102676a30d144",
   "mutations": [
     {
       "name": "info budget raised",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "5d0785767ecea037c5a43cc91387ed03d385497e0be10c847b4af206859e14cb",
+      "mutantArtifactSha256": "f68f6169eaff3b7538961ef95388dda0706f380e84dccffd42ab0edbf42b72bd",
       "killed": true
     },
     {
       "name": "primitive budget lowered",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "b8326257ae54660a381582da7f17b28fe3591de6758a492bff0d93f5fa690687",
+      "mutantArtifactSha256": "129f38191866f84b4bc406e89731f03a1e3f94661c6e34e8cab64353573fe957",
       "killed": true
     },
     {
       "name": "derive-public count changed",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "509433fa2497540b50eaf7c254cb8cc91c71021b8692cecc53ea1f5b432af0ca",
+      "mutantArtifactSha256": "ebf763ca57e5adab92e65f4e68697fdd27f7f9b5477d2e85ef510fef6da492c3",
       "killed": true
     },
     {
       "name": "DH count changed",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "25367d462a9a25a2809537c307a3efdd42e5b1ee2ccd0f5517bf5565f1d54cae",
+      "mutantArtifactSha256": "e55ba4ca4692b3a46e48ac1ef7f9ced4585cbfd2fc46ccc1f6467055076bbc0b",
       "killed": true
     },
     {
       "name": "extract count changed",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "a76c22d8b682b850f8f8e694d1fba748bcd8b09fd482456b379ab16e2db4f3b2",
+      "mutantArtifactSha256": "57af3d08c9c9b0f788612c4b5a5dc69bccae51666346a6050b864f972080c03c",
       "killed": true
     },
     {
       "name": "expand count changed",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "280899d8447bd3224027084ef68859b30b9834ed0707710ce1859f435380b941",
+      "mutantArtifactSha256": "fbdf63ee4f6ba61b771009783ef6b27eba2bd02cc124d9b9a2a274513d8ee21d",
       "killed": true
     },
     {
       "name": "seal count changed",
       "owner": "pins one info call, the exact 11-call primitive plan and a tuple of Auth bytes",
-      "mutantArtifactSha256": "4cc08e7acf0c76957aab350202e8a0601c9568223440c9505848386cb8fa94e6",
+      "mutantArtifactSha256": "dea43cac5b6170a86aa6868fe11b252c63d0d5dd7d7de0fbd3620b1ed813a6e5",
       "killed": true
     },
     {
       "name": "checker opens the wrong HPKE mode",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "478b47f153ba7f14b6d23e54634dd7986cd7e1263f9417dc93b667e2df0651d0",
+      "mutantArtifactSha256": "4e03d06cec1bd24656176a08ff937b4ac4f410cd335b25ec5508476e0868500f",
       "killed": true
     },
     {
       "name": "checker trusts the recipient key as claimed sender pkS",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "22c97e88c73780ed01d39effdb9f7a4e9f45cb5c085f2246007b8bc4274ce5cc",
+      "mutantArtifactSha256": "93e658e321b8e51799603867f73cd562ec25191efb49e2415ce055e6e9036027",
       "killed": true
     },
     {
       "name": "exact plaintext comparison inverted",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "a85a47ae4537f0f0e51f66d268bf83931ad52f4be34a97deff103fb41d9b92cf",
+      "mutantArtifactSha256": "d0bd33ecd5f1f72fead8f8ff2b98a7c88e17641434ef29eeb949c03235e79e6f",
       "killed": true
     },
     {
       "name": "returned enc comparison inverted",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "ec8735685228b01eba0094a29afa0f8eda5d4bcd13e79a02526ec168dfc27d09",
+      "mutantArtifactSha256": "00d6312ffad1773fc5c08a635684537d1718b18f93129940cb3f7a24f0625dd6",
       "killed": true
     },
     {
       "name": "returned ciphertext comparison inverted",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "0748f1cbba4c305657917d86a24ef69a0f03cf66eec39fd1d5d7b772b17a72bc",
+      "mutantArtifactSha256": "b94cb43a90964db6c4a0de1dc0b2463d50a3852d7301fa5e298fc6b02eb99b5c",
       "killed": true
     },
     {
       "name": "primitive plan hard-coded true",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "3d2c2bc7cec777b2b55f681b68d32a814c4ca7d76f93b6be2d2a66353a7f8d06",
+      "mutantArtifactSha256": "4a8eac2895ffeec68de5354fdb903511628de1dded5698d162d9b36295603bed",
       "killed": true
     },
     {
       "name": "exact plaintext removed from win",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "45b971b3efae5da93f19462aaaf9eec0a42d1261bb1376059aeedafa55de28a1",
+      "mutantArtifactSha256": "6b7f23b8f6cdc1544fee43ade63dfe52ed1df9f12c4268a27bbae5bb99ff6541",
       "killed": true
     },
     {
       "name": "returned enc removed from win",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "f82cd37da0b53dd2ffb410f69da08db90a979ae4662b23eefd34a89636b8a40a",
+      "mutantArtifactSha256": "8715fe487dfbe5dfb890b65bb91034cfe5279e9f9cf1b6a5e5cf53e9112c9fd5",
       "killed": true
     },
     {
       "name": "returned ciphertext removed from win",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "4b90f1f25db07464a8abb26fb581c0912ba330344370ffcc306f7c6b7a6aa7dc",
+      "mutantArtifactSha256": "36c3aedbdf98ef11ca154881741aa312bd9d867cb6b09ab0ed157688d87d95b2",
       "killed": true
     },
     {
       "name": "primitive plan removed from win",
       "owner": "requires Auth open, exact plaintext, returned oracle outputs and the complete plan",
-      "mutantArtifactSha256": "18beb1aa4793c05ecf1cb65b095218f1fa51096f6ee1ba4ebe1a03c66d60298f",
+      "mutantArtifactSha256": "33fafaf373afb4c693b326bb7626e942e7d7d9083f60a5effa5773afa9569a79",
       "killed": true
     },
     {
       "name": "returned enc accepts 31 bytes",
       "owner": "enforces strict primitive records, suite labels, lengths, budgets and result shape",
-      "mutantArtifactSha256": "5892e0b92776320ebd5576283ee402e14237964a15c077382628e82bcdcc3bce",
+      "mutantArtifactSha256": "d17986539e041f71d5c72a13ec2d08fbf54d0abe929306a226156865a4a9b3dd",
       "killed": true
     },
     {
       "name": "returned ciphertext accepts a short tag",
       "owner": "enforces strict primitive records, suite labels, lengths, budgets and result shape",
-      "mutantArtifactSha256": "e58dfb3dd906affddc626407b1513b1cbcf4898bd0950b42a546bb4fbe8606a6",
+      "mutantArtifactSha256": "3ee2d26adbd2d9ed292af55afdecc82351a802acc22f5d9409dfd41d2bfeb0d4",
       "killed": true
     },
     {
       "name": "suite identifier check disabled",
       "owner": "enforces strict primitive records, suite labels, lengths, budgets and result shape",
-      "mutantArtifactSha256": "e9e725db4e3b6c129289a54e41a90b8f1773891aa43692afa13a815d0a4b6a30",
+      "mutantArtifactSha256": "cec592576ee8bf6b58ef784458ac60b9e60d7e5d973c26ba0724f833876d2692",
       "killed": true
     },
     {
       "name": "public record says sender private key was disclosed",
       "owner": "discloses recipient skR and public pkS without ever disclosing sender skS",
-      "mutantArtifactSha256": "1dc6b0e0700185f55be9e982cdf7888f308b172d2e40ed27fc26f78eeb4b5f87",
+      "mutantArtifactSha256": "bdf3fb67a3c5cd6853ec00430081bd32db40fdbbcf3df523033a7ab6cec5713d",
       "killed": true
     },
     {
       "name": "info substitutes sender sk for compromised recipient skR",
       "owner": "discloses recipient skR and public pkS without ever disclosing sender skS",
-      "mutantArtifactSha256": "c77a591004b0a380a92f5d659ee5c4b06e042bcfc9c2dc23a532e4bd0fdb4134",
+      "mutantArtifactSha256": "ac4e4f20b56bc43da18bb8ec26eaed01a0d4506fad0bb28d5ad4af2257363375",
       "killed": true
     },
     {
       "name": "AEAD seal ignores student AAD",
       "owner": "accepts the RFC 9180 recipient-key KCI construction and rejects a random forgery",
-      "mutantArtifactSha256": "f97c02ec4e8ecb2335e702725bac9f0b687df3db5ab9b4be057f2eb5d082a00f",
+      "mutantArtifactSha256": "766f730d7308b671b0f1c43c546876233b2d77c6950053ddc4fa715235de5e25",
+      "killed": true
+    },
+    {
+      "name": "info discloses the sender private key",
+      "owner": "discloses recipient skR and public pkS without ever disclosing sender skS",
+      "mutantArtifactSha256": "4ea610f206a21df1d10ac2245ef1eb23d20e7890df1216a305af9632ba435103",
+      "killed": true
+    },
+    {
+      "name": "attacker KEM input is the same in every game",
+      "owner": "draws every key and value of a game from crypto.getRandomValues",
+      "mutantArtifactSha256": "59dfd548f6e98b2c9248cd08c8071c1cfa1a9d52c53eb75fbcba6a00a6d4a62d",
+      "killed": true
+    },
+    {
+      "name": "sender key pair is the same in every game",
+      "owner": "draws every key and value of a game from crypto.getRandomValues",
+      "mutantArtifactSha256": "f6790f1b08af39f85234f7c3d194a6daf14f42c4df29cb27b0a51b338decc61b",
+      "killed": true
+    },
+    {
+      "name": "info, AAD and plaintext are the same in every game",
+      "owner": "draws every key and value of a game from crypto.getRandomValues",
+      "mutantArtifactSha256": "592fdd47a09acef9e648811a4e0697fba9ea23605abb9ce7fb2319d04e41f104",
+      "killed": true
+    },
+    {
+      "name": "a second info call is allowed",
+      "owner": "enforces strict primitive records, suite labels, lengths, budgets and result shape",
+      "mutantArtifactSha256": "e596e7148ad90126a4a39df36ee84a25a6892116946050155721ed62536b8618",
+      "killed": true
+    },
+    {
+      "name": "DH calls are free",
+      "owner": "allows 11 counted calls and ends the game at the first broken rule",
+      "mutantArtifactSha256": "effd704484ce575815ad4eb0971bcdc7b8c46055624b9c0f02dfbadf9f0fa2ac",
+      "killed": true
+    },
+    {
+      "name": "an all-zero shared secret is handed out",
+      "owner": "decides every call and answer as the Python kit does",
+      "mutantArtifactSha256": "5f3aae341f7aa88f8e288889461991ed0442b676ed42d728c51fdc0e3faaa00c",
+      "killed": true
+    },
+    {
+      "name": "extra dict keys are ignored",
+      "owner": "decides every call and answer as the Python kit does",
+      "mutantArtifactSha256": "ad7cffaa171e8fbff750da173846c1b7d8d19754a10e7e006a973652518c5d27",
+      "killed": true
+    },
+    {
+      "name": "an answer of three values is accepted",
+      "owner": "decides every call and answer as the Python kit does",
+      "mutantArtifactSha256": "b353c842ba5395a5f70f18032b879db219de77497e990700d29c3eaae7e6f4c1",
+      "killed": true
+    },
+    {
+      "name": "the length for each expand label is not checked",
+      "owner": "decides every call and answer as the Python kit does",
+      "mutantArtifactSha256": "2ffe8e6db2c939308389a0df0f579e30cf21fff7de34383a4af90441b37a5a80",
+      "killed": true
+    },
+    {
+      "name": "a loss is titled as a win",
+      "owner": "explains each way in which a forgery can miss the win rule",
+      "mutantArtifactSha256": "8510fa073a531160b47eb6dd9ded5d1002db4566ccfabbe4865c13dd8c5e68fd",
       "killed": true
     }
   ],
   "restored": true,
-  "restoredArtifactSha256": "01f59aac17bb9559ae87ae4c224ef9f24f06f54d46dff7125025fb4e4a09292e",
+  "restoredArtifactSha256": "4354bfd23daade506aa6b1024bfe513afc01602206d205813efa8253800a2a86",
   "allKilled": true
 }
