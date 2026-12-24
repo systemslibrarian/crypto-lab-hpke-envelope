@@ -224,10 +224,11 @@ class TheRunner(unittest.TestCase):
         self.assertEqual(len(keys), 3)
 
     def test_game_is_not_in_the_program_process(self) -> None:
+        # Newer Pythons also list their own table of names here ({'_x': '_x', ...}); that is not a game.
         body = (
             "import gc, sys\n"
             "found = [o for o in gc.get_objects() if type(o).__name__ in ('Game', 'Runner')\n"
-            "         or (isinstance(o, dict) and '_recipient_sk' in o)]\n"
+            "         or (isinstance(o, dict) and o.get('_recipient_sk', '_recipient_sk') != '_recipient_sk')]\n"
             "frame = sys._getframe()\n"
             "while frame:\n"
             "    found += [v for v in frame.f_locals.values() if type(v).__name__ == 'Game']\n"
