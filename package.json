@@ -20,17 +20,17 @@
     "reading:check": "node scripts/reading-sync.mjs check"
   },
   "dependencies": {
-    "@noble/ciphers": "^2.4.0",
-    "@noble/curves": "^2.4.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.1",
     "@noble/hashes": "^2.4.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "crypto-lab-hidden-bit": "github:systemslibrarian/crypto-lab-hidden-bit#b70969fc88ded0ca8c983a9d1874f720072fbbd8",
     "typescript": "^5.7.3",
-    "vite": "^8.4.0",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }
